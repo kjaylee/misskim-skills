@@ -3375,3 +3375,35 @@ Solana의 업그레이드 가능 프로그램은 **programdata 계정**에 바�
 ⇒ 권한이 그대로인 채 코드만 교체되는 시나리오에서 실패하는 검사가 **하나도 없다**. 최소 보강: `programdata` 계정의 **바이트 해시(또는 slot)** 를 기대값과 대조하고, `(authority, hash, slot)` 3-튜플을 **매 사이클** 재독해 변화 시 이벤트 발행. 불변성 선언은 `security/program-immutability-proof.txt` 같은 **주장 파일**이 아니라 온체인 재독으로만 성립한다(11-26 B45 · 11-28 #5296 `--final` 오출력 참조).
 
 289. ☐ **업그레이드 게이트가 "무엇이 배포되었나"를 보는가 — 신원 핀 vs 바이트 핀 체크**: (a) 업그레이드 권한 검사를 열거하고 각각이 **신원**(None/허용목록/기대 pubkey)만 보는지, **바이트**(programdata 해시·배포 슬롯·owner)도 보는지 표로 분류 (b) 허용목록 소속 가변 권한을 **경고로 통과**시키는 경로가 있으면 그 경고가 **차단 또는 이벤트**로 승격되는지 확인(로그는 사고 후에 읽히지 않는다) (c) 반복 예산: 소각·수수료·인출의 상한이 **건당**인지 **누적**인지 확인하고, 누적 상한이 없으면 사이클 간 누계를 상태로 계상 (d) 키 자료의 **구조적 퇴화**(공개지수 1·퇴화 곡선·비정규/비압축 인코딩·소차수 점)를 별도 거부 목록으로 두고, 검증 백엔드(라이브러리·버전) 교체 시 재검증 (e) 가드의 **방향 대칭성**: 방어가 걸린 방향(매수/입금/인바운드)과 값이 빠져나가는 방향(매도/출금/아웃바운드)이 같은지 명시. 판별 질문: **"권한이 그대로인 채 코드만 바뀌면 어느 검사가 실패하는가? 내 가드가 막는 방향과 값이 빠져나가는 방향이 같은가?"**
+
+## 시드 컨테이너 프레이밍 발산 — 같은 값, 다른 그릇 (A197, Anchor `codama convert` #5378, open · created 2026-11-28T16:43:30Z · 출시 0(open, master 대상) · 레드 2026-11-29)
+
+**Mechanism**: Anchor PDA 시드가 **인스트럭션 인자**일 때, 온체인 표현은 사용자가 쓴 식(`seeds = [data.as_ref()]`)의 **출력 바이트**이고, 오프체인 표현은 IDL→Codama 변환기가 **타입 노드에서 추론**한다. 변환기 `pda_seed_node_from_anchor`는 "Anchor가 Borsh 프리픽스를 쓰는가"를 타입으로 판정하며 `string`만 언랩했고 **`bytes`(`Vec<u8>`)는 언랩 목록에 없었다** → 변환 IDL은 `u32le(len) ‖ data`로 인코딩하는 클라이언트 코드를 생성, 온체인은 `data.as_ref()`(프리픽스 無). 두 주소는 **둘 다 유효한 pubkey**라 파생 시점에 아무 오류도 나지 않는다.
+
+**왜 프레임이 문제인가**: 값이 같아도 그릇이 다르면 주소가 다르다. `Vec<u8>`의 Borsh 직렬화는 `sizePrefixTypeNode{u32}`를 포함하지만, Rust의 `as_ref()`는 **슬라이스만** 준다. 즉 IDL은 "인자 `data`"라고만 말하고, **그 인자를 어떤 프레임으로 시드에 넣었는지는 말하지 않는다** — 이 정보는 오직 소스텍스트/식에만 있다. 변환 레이어가 그 정보를 타입으로 **복원하려 시도**하는 순간, 복원 규칙은 "작성자가 기억한 컨테이너 목록"이 된다(`string` O · `bytes` X → 이번에 수정 · `Vec<T>`/`[T;N]`/`Option<T>` 미검토).
+
+**실패 모드**: `findProgramAddress` 결과가 **정상 오프커브 주소** → 키 형식·길이·커브 검사를 전부 통과. Anchor `seeds` 제약이 재검증하면 `ConstraintSeeds`로 라우드 실패하지만, `init_if_needed`에서는 **동일 논리 키의 두 번째 계정**이 생성되고(이중 상태·회계 분열), 프로그램이 시드를 재검증하지 않고 전달 계정을 신뢰하는 경로(A6)에서는 그 주소를 **공격자가 선점**할 수 있다.
+
+**Microstable risk**: **NOT ACTIVE(구조적·타입 레벨)** — 시드 속성 **68라인**(고유 패턴 19) 중 instruction-arg 시드는 `b"agent", agent.as_ref()` **5** + `b"v2:agent_escrow", agent.as_ref()` **2** = **7라인, 전부 `agent: Pubkey`**(고정 32B — `Pubkey::as_ref()` = 온체인 시드 그 자체, 프리픽스 없음). 시드 내 `String` **0** / `Vec<u8>` **0** · `codama` 변환 툴체인 **트리 내 0매치** → 컨테이너 프레이밍이 성립할 타입이 없다. **LATENT ☐290**: (a) 시드 타입이 `String`/`bytes`/`Vec<T>`/고정 배열로 확장되는 순간 (b) IDL→Codama/anchor idl convert 경유로 **클라이언트를 생성**하는 순간(현재 clients는 수기) (c) `agent` 같은 arg-seed를 **사용자 입력 라벨**로 일반화하는 순간.
+
+**Sources**: https://github.com/coral-xyz/anchor/pull/5378 · https://patch-diff.githubusercontent.com/raw/coral-xyz/anchor/pull/5378.diff (`cli/src/codama.rs` +42/-1 · `is_borsh_bytes` · test `pda_arg_bytes_seed_unwraps_borsh_prefix`) · https://api.github.com/repos/coral-xyz/anchor/pulls/5378 (draft=false · merged_at=null · created 2026-11-28T16:43:30Z) · codama-idl/codama#1126 (PR 본문 인용: 양측 수정) · microstable `solana/programs/microstable/src/lib.rs`:2446-2527 (`#[instruction(agent: Pubkey …)]` + `seeds = [b"agent", agent.as_ref()]`)
+
+## 출력-결속 커서 적체 — 무출력 입력은 소비되지 않는다 (A198, agave `blockSubscribe` #17137, open · created 2026-11-27T22:38:20Z · 레드 2026-11-29)
+
+**Mechanism**: `blockSubscribe`의 `mentionsAccountOrProgram` 필터는 슬롯에 매치 트랜잭션이 없으면 `filter_block_result_txs` → `Ok(None)`을 반환한다. `notify_block_subscription`은 `last_notified_slot`를 **`Ok(Some(_))` 분기에서만** 전진시켰으므로, **완전 처리된 부정 결과**인 `Ok(None)` 슬롯에 커서가 **주차**된다. 그 슬롯은 불변 블록이므로 다시 읽어도 결과가 같다(= 재시도 가치 0) — 그런데 코드는 이를 "아직 처리 안 됨"과 구별하지 않았다. 이후 모든 통지가 `last_unnotified_slot..slot` 범위를 재구성·`retain`하고(범위 할당은 조상 집합으로 유계가 아님), `retry_block_subscriptions`가 **완료 이벤트마다** 주차 구독을 재구동한다. PR 자체 마이크로벤치: **주차 1일 ~6ms / 1주 ~28ms / 1개월 ~130ms** (유휴 구독 1개당 · 통지 1회당).
+
+**핵심 판별**: 진행 술어가 **"출력이 발생했는가"**에 묶여 있다. 그러면 **무출력 입력은 영원히 소비되지 않고**, 비용은 시간에 비례해 커지며 매 트리거마다 **재지불**된다. 공격자는 트래픽 0으로 두 축을 통제한다 — ① 매치 0을 보장하는 필터 키(임의 pubkey) ② 주차 기간. 통지율은 프로토콜이 대신 올려준다 → **저비용 상시 증폭기**. A195(거부는 롤백이 아니다)의 거울상: 저기는 *실패가 커밋되지 않아* 잔여가 남고, 여기는 *성공(공백)이 커밋되지 않아* 입력이 남는다.
+
+**변별**: A187은 필터 술어가 **사라져** 범위가 넓어지는 결함 — A198은 술어가 **정확히 동작**하고 그 정확한 "없음"이 커서를 세운다. A183은 스트림 **사망**(라우드) — A198은 스트림이 **살아 있으면서** 유휴 구독자 수에 비례해 느려진다. B124(회계 갱신 스킵)와 함께 **"상태기계의 진행 조건"** 평면.
+
+**Microstable risk**: **NOT ACTIVE(구조적)** — keeper에 pub/sub 오브젝트 **0**(`blockSubscribe|logsSubscribe|programSubscribe|accountSubscribe|pubsub` 전건 0) · 진행 워터마크 **0**(`last_notified|last_processed|last_seen|last_slot|last_block` 0; `cursor` 2매치는 가중 추첨·remainder 라운드로빈으로 무관) · 수집은 **폴 기반**(`get_program_accounts_with_config` 매 사이클 → ☐267). **LATENT ☐291**: Geyser plugin/websocket/`logsSubscribe` 기반 모니터링 도입 + `last_*` 워터마크 상태 도입 시 즉시 발화. 잔여 프로브: 유휴 구독 N개 지연 곡선 · 재구동의 중복 통지 여부 · `Err` 분기(결정적 `UnsupportedTransactionVersion`)의 동일 주차(PR이 의도적 범위 밖).
+
+**Sources**: https://github.com/anza-xyz/agave/pull/17137 · https://patch-diff.githubusercontent.com/raw/anza-xyz/agave/pull/17137.diff (`rpc/src/rpc_subscriptions.rs` +95/-2 · test `test_block_subscription_cursor_advances_past_unmatched_slot`) · https://api.github.com/repos/anza-xyz/agave/pulls/17137 (draft=false · created 2026-11-27T22:38:20Z) · microstable `solana/keeper/src/` 전건 grep
+
+## Solana-Specific Defense Checklist Update
+
+290. ☐ **PDA 시드의 "프레임"을 재현하는가 (A197 ← Anchor #5378 · Microstable NOT ACTIVE ☐290)**: (a) 시드로 쓰는 인자마다 **온체인 바이트의 출처**(식: `as_ref()`/`as_bytes()`/직렬화)를 표로 적고, 오프체인 파생기가 **같은 식**을 쓰는지 확인 — 타입에서 추론하게 두지 않는다 (b) 가변 길이 컨테이너(`String`/`bytes`/`Vec<T>`/고정 배열) 시드는 **프리픽스 유무를 회귀 테스트로 고정**(테스트 벡터: 알려진 값 → 주소) (c) IDL 변환·클라이언트 생성 도구를 쓰면 **변환 후 주소 등가성**을 1회 검증(`findProgramAddress` 결과를 프로그램 제약과 대조) (d) `init_if_needed` + arg-seed 조합은 **이중 상태** 가능성을 명시 검토. 판별 질문: **"이 주소는 무엇으로 만들어졌는가 — 값인가, 그 값의 직렬화인가? 내 클라이언트와 프로그램이 같은 그릇을 쓰는 증거는 무엇인가?"**
+
+291. ☐ **진행 술어가 출력 발생인가 입력 소비인가 (A198 ← agave #17137 · Microstable NOT ACTIVE ☐291)**: (a) 커서·워터마크·`last_processed*` 상태를 열거하고 **어느 분기에서 전진하는지** 확인 — `Ok(Some(_))`/성공-건수 기준이면 **부정 결과가 적체**한다 (b) **부정 결과(매치 0·빈 배치·무이벤트)를 종결로 계상**하고, 재시도 로직은 **일시 오류(`Err`)에만** 결속 (c) 적체 비용이 시간에 비례하는지(범위 재구성·재스캔) 측정하고 **상한/압축 정책**을 둔다 (d) 유휴 구독·유휴 워커가 만드는 **상시 증폭면**(공격자 트래픽 0)을 위협모델에 포함. 판별 질문: **"내가 '없음'을 받았을 때 커서는 어디로 가는가? 그 '없음'을 만들어내는 주체가 상대방이라면, 비용은 누가 내는가?"**
+
+292. ☐ **의존성 바닥은 양 록에서 따로 잰다 + advisory의 `affected.functions` 도달성 (레드 2026-11-29 실측 정정)**: (a) 스캐너를 **루트가 아니라 모든 `Cargo.lock`**에 대해 각각 돌리고 결과를 **분리 계상**(루트 261pkg / solana 663pkg — 루트만 보면 `url`·`quinn-udp`를 놓친다) (b) advisory가 `affected.functions`를 지정하면 **그 함수의 우리 트리 호출 지점**을 grep해 도달성을 명시(`Url::origin` 0매치 → LATENT) (c) 플랫폼 조건부 advisory(quinn-udp: Apple without fast-apple-datapath 등)는 **운영 플랫폼 목록과 대조** (d) 버전 비교는 advisory의 `patched` 범위로 — "최신이면 안전"이 아니라 "**필요한 최소 패치**"를 읽는다. 판별 질문: **"내 락파일이 몇 개인가? 그 중 어느 것을 스캐너가 읽는가? 취약 함수는 내 바이너리에 링크됐는가, 호출되는가?"**
