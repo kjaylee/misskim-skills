@@ -1342,3 +1342,11 @@
 - 진입점 = 검증인 P2P 통신의 ZeroMQ(libzmq). 등록만으로 피어 도달 → libzmq UAF로 검증인 프로세스 내 코드 실행 → vault 키 셰어 복사 → 네트워크 없이 서명. 수정 **libzmq 4.3.3+**, 전 검증인 4.3.4 재빌드.
 - 공식 부인: vault 컨트랙트·임계서명 기법·State Chain 로직에 결함 없음. Safe mode로도 손실 방지 불가.
 - 재발 방지: 사고 시점 온라인 검증인 **전원 신규 머신·신규 크레덴셜 교체**, 검증인 운영자 **허용목록(whitelist)** 제안 → 피어-도달 술어를 권한 술어와 일치시키는 운영적 구현(B123 강화).
+
+## 2026-11-26 (2) — SVT (Xinghan) BNB Chain ~$56.7K: 디플레이션 LP-소각 루프 (백필 회복 · 블랙 11-29)
+
+- 대상: SVT/WBNB PancakeSwap V2 풀(`0x696827a9…be54962`) · 토큰 `0x8346de32…f631a074` · 공격 tx `0x5874209c…a3234f83`. 플래시런 112.5 WBNB(Moolah/Lista) → SVT 매집 → **185~187회 소액 매도**로 burn-from-pool 반복 → 풀 SVT 리저브 **75,085 → ~128 SVT**(~192 sync 이벤트) → 잔여 WBNB ~0.73까지 드레인 → 순익 **102.4 WBNB**. 후속 Tornado 혼합. 탐지 = DefimonAlerts·TenArmor·Arisk.
+- 메커니즘: 토큰이 **매도 시 LP 리저브에서 직접 소각**(`_takeFeeAndBurn` → `_burnFromPool`, 최대 `BURN_TARGET = 90,000 SVT`)한 뒤 `pair.sync()` → SVT 쪽 리저브만 줄고 WBNB는 그대로 → 상수곱 가격이 상승. 안티-플래시-바이 가드(`_wbnbAboveReserve`)는 **매수 방향에만** 적용되어 매도 경로를 덮지 못했다.
+- 분류: 기존 **A2+A10 「Deflationary-Token Burn-to-LP Double-Count」(2026-03-10 Movie Token)** 강화 — 신규 하위 패싯 3(방향 비대칭 가드 / 건당 상한 vs 누적 총량 / `sync()`가 파괴를 진실로 수용). 신규 named 아님(계보 기등재).
+- Microstable: ✅ NOT ACTIVE(구조적) — 소각은 사용자 ATA 한정(`lib.rs:1360-1369`), 풀 리저브 쓰기 경로 0, `reload()`·`.amount` 0매치, 가격은 Pyth CPI.
+- 회수 사유: 전일(11-28) 배치 창(11-26T18:00Z→11-27T18:00Z) 내 사건인데 미기입 → 1일 지연 백필(grep-0 확인 후).
