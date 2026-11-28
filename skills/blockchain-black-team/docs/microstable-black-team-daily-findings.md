@@ -3836,3 +3836,32 @@ Matrix: 42 → **44 vectors**. Incidents timeline updated.
 5. **[캐리] A6 `:2395` 대칭 mint에 `mint::authority = protocol_state` 제약 추가 · A10 burn CPI의 권한 주체를 프로그램 PDA로 고정 · HERMES-H1 `posted_price_account` 필드 추가** — 3건 모두 코드 변경 0(112일)으로 미해소.
 
 **Sources**: 로컬 `microstable/solana/programs/microstable/src/lib.rs`(:580·:631·:1353-1369·:2320·:2395·:3380-3390·:4153-4156) · `microstable/solana/keeper/src/{utils.rs:432-440,673-717 · hermes.rs:61-69 · price_feed.rs · wire.rs}` · `microstable/docs/index.html` · 양 `Cargo.lock` · https://raw.githubusercontent.com/rustsec/advisory-db/main/crates/wsts/RUSTSEC-2026-0601.md · .../dryoc/RUSTSEC-2026-0602.md · .../dryoc/RUSTSEC-2026-0603.md · https://api.github.com/repos/anza-xyz/agave/commits/d1685ab0 · https://altcoinreporter.com/atoshi-router-upgrade-201m-atos-blockaid-compromised-key/ · https://chainflip.io/blog/incident-report-vault-exploit-21-november-2026-part-2
+
+## 2026-11-29 — 일일 점검 (A6 day 113, 코드 113일째 불변)
+
+창 2026-11-27T18:00Z → 2026-11-28T18:00Z · HEAD `23c0163` · dirty 40 · `lib.rs` 161,059B / 4,669행 / mtime 2026-02-28 13:21:13 **불변**(캐리 전건 재실측).
+
+| 벡터 | 판정 | 근거 (직독) |
+|---|---|---|
+| **A6 CRITICAL — 대칭 mint의 권한 제약 비대칭** | ❌ **미해소 (day 113)** | `:2320-2321` `#[account(mut, mint::authority = protocol_state)]` ↔ `:2395-2396` bare `#[account(mut)]`. 동일 파일 안에서 같은 종류 민트에 다른 제약. |
+| **A10 HIGH — burn CPI 권한 주체** | ❌ **미해소** | `:1360-1369` `token::burn(... authority: ctx.accounts.user)`. ATA 기대값 검사(`:1350-1358`, `require_keys_eq!`)는 있으나 권한은 사용자 서명. |
+| **HERMES-H1 HIGH — 오라클 업데이트 필드 결손** | ❌ **미해소** | `keeper/src/hermes.rs:61-69` `HermesPostedUpdate` **7필드**, `posted_price_account` 없음 → 게시 가격 계정과 갱신의 결속이 서명 밖. |
+| **B45 — 불변성 증거·재검사 훅** | ❌ 유지 + **관측 정정** | 아티팩트(536B)는 여전히 **값이 아닌 절차**. **정정**: "재검사 훅 부재"는 오류 — `utils.rs:896-928 verify_upgrade_authority_immutable`(`None` 통과 / 허용목록 소속이면 **`warn!` 후 통과** / 그 외 `Err`)이 `main.rs:168-169`에, 보조 RPC는 `:178-179`에 배선. 단 **기동 1회**·**신원만**. |
+| **PT-ARCH-1129-01 (신규) — 권한 핀 ≠ 바이트 핀** | ⚠️ **MEDIUM (LATENT)** | `utils.rs:1003-1056 enforce_upgrade_authority_pinning`: env `MICROSTABLE_EXPECTED_UPGRADE_AUTHORITY`=`none` → 불변 요구 / pubkey → 정확 일치 / 미설정 → `MICROSTABLE_ALLOW_UNPINNED_UPGRADE_AUTHORITY=1` 없으면 **fail-closed**. 그러나 **programdata 바이트 해시·배포 슬롯·owner 기대값 대조 0**(로컬 자기해시 `verify_binary_attestation_for_bytes:2070`은 온체인 코드와 무관) ⇒ **권한이 그대로인 채 코드만 교체되는 B125형 사고에서 실패하는 검사가 0**. |
+| **A2+A10 SVT 렌즈 — 디플레이션 LP-소각 루프** | ✅ NOT ACTIVE (구조적) | 소각은 `user_mstb_ata` 한정(`:1360-1369`) · 담보 풀 리저브 쓰기 0 · `reload()` **0매치** · `.amount` **0매치**(11-28 PT-ARCH-1128-01) · 가격 = Pyth CPI ⇒ **회계 원본을 읽지도 쓰지도 않는다**. |
+| **A2+A10 방향 비대칭 가드 렌즈** | ✅ NOT ACTIVE (구조적) | 사용자 대상 가드(`anti-flash`·쿨다운·건당 한도) **0매치**(`cooldown` 히트는 슬래시/회전 전용 `:138`·`:133`). 금액 상한은 `capped_slash_amount:4153-4156`(50%)와 `protocol_fee_amount`뿐. |
+| **Sequoia/sqz 렌즈 — 퇴화 키 수용 · 백엔드 의존** | ✅ NOT ACTIVE (트리 밖) | 양 록 `sequoia*` **0** · `sqz` **0** · `openpgp` **0**. 더해 프로그램·키퍼에 서명 **검증 경로 0**(`verify_strict|ed25519|verify(` 0매치 · `lib.rs` `Signature` 타입 참조 0) ⇒ 퇴화 키 수용면 자체가 없다(☐289-d는 **키 자료 취급** 시 재검토 트리거로만). |
+| **☐278 벌칙-귀속 평면** | ⚠️ PARTIAL (불변) | `let _ = reason;` **`:632`** 재확인 · `AGENT_SLASH_COOLDOWN_SLOTS=100(:138)` · `require_keeper_quorum` 6개 지점(`:496,525,550,580,679`) · `Slashed` 구별 독자 0 · Slashed→Deregistered 허용(자금 잠김 아님) — 11-27 결론 유지. |
+| **회전/권한 평면** | ✅ 방어됨 (불변) | `rotate_keeper_set:1895` · `KEEPER_ROTATION_DELAY_SLOTS=100(:133)` · 2상(two-phase) · 쿼럼 2-of-3 · 계정추상화/복구 평면 0. |
+| **Dashboard** | ✅ | `docs/index.html` 30,438B · `innerHTML`/`document.write`/`eval(`/`fetch(`/`XMLHttpRequest` **전부 0** · 스크립트 = 로컬 2개(`vendor/solana-web3…`, `app.js`) · 외부 `script src` **0**. |
+| **록 핀 (양 록)** | ☐ 유지 | 루트 록 **261패키지**(anchor-lang 0.31.1 · solana-program 2.3.0) / `solana/Cargo.lock` **663패키지** — quinn-proto **0.11.13**(B83 HIGH) · rustls **0.21.12 + 0.23.36**(☐182) · tokio **1.49.0**(☐205) · openssl **0.10.75**(☐206 LOW · 업스트림 0.10.82 대비 drift 지속) · anchor-lang **0.31.1**(A157/A158/A164/A177 latent · A177/A178/A179 **패치 미출시** — 릴리스 v0.32.3(11-03) 불변). |
+
+**블루팀 지시 (우선순위 순)**
+1. **[신규 PT-ARCH-1129-01 · MEDIUM] 업그레이드 게이트에 "바이트"를 넣어라.** `verify_upgrade_authority_immutable`/`enforce_upgrade_authority_pinning`은 **누가** 업그레이드할 수 있는지만 본다. `programdata` 계정의 **바이트 해시(또는 last-deploy slot)** 를 기대값으로 핀하고, `(authority, hash, slot)` 3-튜플을 **매 사이클** 재독해 변화 시 `emit!`/알림으로 승격하라. 근거: B125(Atoshi)는 **권한 키 피싱 → 같은 권한으로 구현체 교체**였고, 그 형태에서는 현 게이트가 전부 초록불이다. 최소선 = 기동 1회 검사를 주기 검사로 바꾸는 것.
+2. **[B45] 허용목록 통과를 조용한 경고로 두지 마라.** `warn!("program remains upgradeable but authority matches configured multisig allowlist")` → **이벤트/메트릭**(`upgrade_authority_mutable_allowlisted_total`)로 이중화하고, `security/program-immutability-proof.txt`(536B)에는 `solana program show --output json` 값(`upgradeAuthority`·`lastDeploySlot`·`programDataAddress`)을 **값으로** 기재하라. 파일 존재가 아니라 **온체인 재독**이 유일한 신뢰 경로다.
+3. **[A6 · 114일째 진입 예정] `:2395` 대칭 mint에 `mint::authority = protocol_state` 제약을 추가**하라 — `:2320`과의 비대칭이 113일째 그대로다.
+4. **[A10] burn CPI 권한 주체를 프로그램 PDA로 고정**하라(`authority: user` → PDA 서명 + 사용자 ATA 소유자 검사 유지).
+5. **[HERMES-H1] `HermesPostedUpdate`에 `posted_price_account` 필드 추가** — 게시 가격 계정과 갱신을 같은 서명 아래 결속.
+6. **[☐278] `slash_agent:632`의 `let _ = reason;` 제거** → 사유를 이벤트로 발행하고 슬래시를 관측된 실패에 require로 결속.
+
+**Sources**: 로컬 `microstable/solana/programs/microstable/src/lib.rs`(`:133`·`:138`·`:1350-1369`·`:1895-1929`·`:2320-2321`·`:2395-2396`·`:4153-4156`·`:632` · 161,059B · 4,669행) · `microstable/solana/keeper/src/{utils.rs:896-928,1003-1056,2070 · main.rs:168-179 · config.rs:99,152,276,302-304 · hermes.rs:61-69}` · `microstable/docs/index.html`(30,438B) · 양 `Cargo.lock`(261 / 663) · https://rektradar.xyz/web3-daily-exploits-27-nov-2026-svt-56k-deflationary-burn/ · https://raw.githubusercontent.com/rustsec/advisory-db/main/crates/sequoia-openpgp/RUSTSEC-0000-0000.CVE-2026-115838.md
