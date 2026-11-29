@@ -3865,3 +3865,40 @@ Matrix: 42 → **44 vectors**. Incidents timeline updated.
 6. **[☐278] `slash_agent:632`의 `let _ = reason;` 제거** → 사유를 이벤트로 발행하고 슬래시를 관측된 실패에 require로 결속.
 
 **Sources**: 로컬 `microstable/solana/programs/microstable/src/lib.rs`(`:133`·`:138`·`:1350-1369`·`:1895-1929`·`:2320-2321`·`:2395-2396`·`:4153-4156`·`:632` · 161,059B · 4,669행) · `microstable/solana/keeper/src/{utils.rs:896-928,1003-1056,2070 · main.rs:168-179 · config.rs:99,152,276,302-304 · hermes.rs:61-69}` · `microstable/docs/index.html`(30,438B) · 양 `Cargo.lock`(261 / 663) · https://rektradar.xyz/web3-daily-exploits-27-nov-2026-svt-56k-deflationary-burn/ · https://raw.githubusercontent.com/rustsec/advisory-db/main/crates/sequoia-openpgp/RUSTSEC-0000-0000.CVE-2026-115838.md
+
+## 2026-11-30 — 일일 점검 (A6 day 114 — 코드 114일째 불변)
+
+**코드 상태(실측)**: HEAD `23c0163` · dirty 40 · `lib.rs` 161,059B / 4,669행 / mtime 2026-02-28 13:21:13 — **11-13 베이스라인과 동일(변경 0)** → 캐리 승계 + 금일 신규 렌즈 2건(B15/POTS · A185 curve25519-dalek) 대입.
+
+| 벡터 / 렌즈 | 판정 | 근거(직접 실측) |
+|---|---|---|
+| **A6 민트 권한 비대칭** | ❌ CRITICAL (day 114) | `:2320` `#[account(mut, mint::authority = protocol_state)]` **핀 존재(Deposit)** vs `:2395` `#[account(mut)]` **핀 부재(Redeem)**. 금일 **실행 경로 확정** — 아래 블루팀 지시 1항 |
+| **A10 burn CPI authority=user** | ⚠️ HIGH 유지 | `:1353-1369` `token::burn(... authority: ctx.accounts.user)` — 사용자 서명으로 소각, 프로그램 권한 미사용 |
+| **B15 강화 렌즈(POTS 11-29)** | ✅ NOT ACTIVE(구조적) | 발행 권한이 EOA가 아니라 `protocol_state` PDA(`mint_mstb_to_user:3854-3881` · `signer_seeds=[b"protocol_state", bump]`). 외부 `minter`/`governance` 역할 **0매치**. 단 "민트 권한 = 자체 유동성 인출" 명제는 **A6을 통해 재발현** |
+| **A185 강화 렌즈(curve25519-dalek 0620)** | ✅ NOT ACTIVE(구조적) | 프로그램·keeper `curve25519\|ed25519\|secp256k1\|k256` **0매치** · 빌드 파일 `target-cpu\|RUSTFLAGS\|avx` **0매치**. BPF 타깃에 x86 SIMD 백엔드 부재. LATENT = keeper 툴체인 nightly/AVX-512 빌드 |
+| **B83 quinn-proto 0.11.13** | ⚠️ HIGH 유지 | `solana/Cargo.lock` 0.11.13 (루트 0매치) — 미패치 핀 지속 |
+| **☐182 rustls / ☐205 tokio / ☐206 openssl** | ⚠️ 유지 | rustls 0.21.12 + 0.23.36 · tokio 1.49.0 · openssl 0.10.75 (upstream agave 0.10.82 · 목표 0.10.80 초과 상태 지속) |
+| **B45 업그레이드 권한(배포 델타)** | ⚠️ 부분방어 유지 | 게이트 **존재**: `utils.rs:896-928 verify_upgrade_authority_immutable`(None 통과·allowlist는 warn 후 통과) + `utils.rs:1003-1056 enforce_upgrade_authority_pinning`(env 3모드·fail-closed). 잔여 갭 2 = **기동 1회**(주기 재검사 0) · **신원만**(programdata 바이트·slot 대조 0) = **PT-ARCH-1129-01 유지** |
+| **☐278 벌칙-귀속 평면** | ⚠️ 유지 | `slash_agent:574-632` 쿼럼 2-of-3·treasury 핀·50% 상한·100슬롯 쿨다운 존재, 그러나 `let _ = reason;`(:631) 사유 폐기 · 실패 관측 결속 require 0 · `emit!` 0. `deregister_agent:474-489`로 `Slashed→Deregistered` 전이 가능(자금 잠김 아님) |
+| **회전/권한 평면** | ✅ 방어됨 | `rotate_keeper_set:1895-1929` 2-of-3 + 중복 서명자 거부 + `pending_keeper_set` 2단계(100슬롯). 회전 임계 == 자금 임계 |
+| **HERMES-H1 오라클 레코드 결속** | ⚠️ HIGH 유지 | `keeper/src/hermes.rs:61-69` `HermesPostedUpdate` 7필드(`symbol`·`collateral_index`·`price`·`confidence`·`publish_time`·`observed_slot`·`signature`) — `posted_price_account` 부재 |
+| **대시보드 평면** | ✅ 방어됨 | `docs/index.html` innerHTML/document.write/eval **0** · `fetch(` **0** · 외부 `<script src="http…">` **0** |
+
+### 🔴 A6 실행 경로 확정 — "가짜 민트 소각 위조" (CRITICAL 재확인)
+
+직접 독해(`redeem` 본문 `:1207-1330` · `ProtocolState` 구조체 · `:1353-1369` burn helper):
+
+1. `ProtocolState` 구조체에 **`mstb_mint` 필드가 없다** — 프로그램이 상태 비교로 민트를 핀할 수단이 **원천적으로 없고**, 유일한 결속 수단은 Anchor 제약 `mint::authority = protocol_state`다. Deposit은 `:2320`에서 그 제약을 걸지만 **Redeem은 `:2395`에서 걸지 않는다**.
+2. burn helper는 `get_associated_token_address(user, **mstb_mint.key()**)`(:1353)로 ATA를 **전달받은 민트 기준**으로 유도하고, `Burn { mint: mstb_mint, from: user_mstb_ata, authority: user }`(:1361-1368)로 소각한다. 즉 **어떤 민트든** 인자로 넣을 수 있다.
+3. `user_mstb_ata.mint == mstb_mint.key()` 검사 **0매치**(프로그램 전체) — ATA-민트 결속도 별도 확인 없음.
+4. 결과: 공격자가 **자기가 authority인 민트**를 만들고 → 그 민트의 자기 ATA로 임의 수량 mint → `redeem`에 그 민트를 전달 → `user_position.usd_balance`·`total_supply`가 **실제 MSTB 소각 없이 감소** → 담보(USDC/USDT/DAI/USDS) 인출. `assert_invariants`(:1222)는 `total_supply`(프로그램 장부)와 vault 잔액만 대조하므로 **내부 정합성은 그대로 통과**한다.
+
+**블루팀 수정 지시(즉시, 3항)**
+
+1. **`Redeem` ctx의 `mstb_mint`(:2395)에 `#[account(mut, mint::authority = protocol_state)]` 추가** — `:2320`(Deposit)과 대칭화. 상태 필드 추가 없이 Anchor 제약만으로 신원이 결속된다.
+2. **`user_mstb_ata`(:2398-2399)에 결속 제약 추가** — `#[account(mut, constraint = user_mstb_ata.mint == mstb_mint.key() @ ErrorCode::InvalidTokenAccount)]` + 기존 `get_associated_token_address` 유도(:1353) 유지(둘 다 필요: 하나는 ATA 정본성, 하나는 민트 결속).
+3. **회귀 테스트 추가** — ① 공격자 소유 민트로 redeem → `ErrorCode` 거부 ② 정상 MSTB redeem → 성공 ③ `user_mstb_ata`를 다른 민트의 ATA로 교체 → 거부. 그리고 **영구 수정**: `ProtocolState`에 `mstb_mint: Pubkey` 필드를 추가해 초기화 시 1회 기록하고 모든 민트/소각 경로에서 `require_keys_eq!`로 대조(제약 누락이 재발할 수 있는 구조를 없앤다).
+
+**판정**: **신규 코드-레벨 CRITICAL/HIGH 0**(A6는 기존 CRITICAL의 실행 경로 확정) · 신규 구조 **0** · A6 **day 114** · PART A 강화 2(B15·A185) · ☐295 신설.
+
+**Sources**: 로컬 `microstable/solana/programs/microstable/src/lib.rs` (`:2320`·`:2395`·`:1353-1369`·`:1207-1330`·`:1354-1381`·`:1895-1929`·`:574-632`·`ProtocolState` 정의) · `solana/keeper/src/{utils.rs:43-44,896,1003, hermes.rs:61-69, main.rs}` · `microstable/{Cargo.lock, solana/Cargo.lock}` · `microstable/docs/index.html` · https://raw.githubusercontent.com/rustsec/advisory-db/main/crates/curve25519-dalek/RUSTSEC-2026-0620.md · https://rektradar.xyz/web3-daily-exploits-29-nov-2026-pots-ibs-5-7m-privileged-mint/
