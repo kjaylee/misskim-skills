@@ -1365,3 +1365,23 @@
 | 가격 영향 | $4.40 → ~0 (약 -100%), 프로젝트 포스트모템 미공개(brief cutoff) |
 
 **구조적 교훈**: 발행 권한의 실질 한도는 "민트 캡"이 아니라 **프로토콜 자신의 풀 깊이**다. 문서상 $1 floor 방어 메커니즘은 발행·매수 능력을 요구하며, 그 동일 능력이 드레인 프리미티브로 재사용됐다(주장·미검증). 분할 매도(2회/≈1분)는 tx 단위 슬리피지·차단을 무력화하므로 트립와이어는 민트 이벤트 단위여야 한다. → **B15 강화**(2026-11-30 배치 1항).
+
+## 2026-11-30 — Eye On The Sky (EOS) BNB Chain ~$69K: 반사-회계 단위 혼동 소각 루프 (백필 회복 · 블랙 12-02)
+
+- 대상: EOS(reflection 토큰, 2021년 방치)/WBNB PancakeSwap 페어 · 124.7 WBNB(~$68.7–69K). 공개 burn()이 **반사-스케일 잔고와 raw 단위를 혼합** → 페어 유효 EOS 리저브를 0 근처 감축 → sync → 두 번째 burn이 **전송 없이 잔고 부풀리기** → 매도로 WBNB 전량 인출. **플래시런 불필요**. A2+A10 3번째 실증(Movie Token 2026-03-10 → SVT 11-27 → EOS) — 하위 패싯 (d)단위계 혼동 · (e)소각의 이중 방향 · (f)플래시런 불필요.
+- Source: https://rektradar.xyz/web3-daily-exploits-30-nov-2026-eos-eyeonthesky-69k-burn-flaw/
+
+## 2026-12-01 — XRPCafe XRPL ~$19K: 런치패드 가짜 환불·클레임 기록 주입 (블랙 일일 진화 · A200)
+
+- 대상: xrp.cafe NFT 런치패드 · 플랫폼 지갑 `rNqn2f…ptU`에서 19,390–19,400 XRP + 민팅 지갑의 미클레임 NFT 방출(공격 11-27~28 · 플랫폼 공개 12-01). 업로드 흐름이 가짜 환불/클레임 기록을 수용 → 지급 로직이 원본으로 승격. **키·개인키 무영향** — "지갑이 안전해도 지갑이 신뢰하는 기록이 위조되면 지급된다". A200 신규 named.
+- Source: https://rektradar.xyz/web3-daily-exploits-01-dec-2026-xrpcafe-19k-launchpad-drain/
+
+## 2026-12-01 — Unlock DAO Base ~$18.1K: 악성 거버넌스 제안 실행 · 타임락/ProxyAdmin 탈취 (C23 강화 · 블랙 12-02)
+
+- "AI Integration & Automation Initiative" 제안 11-19 제출 · 11-29 투표 60.8% 통과 · 12-01T02:28Z 타임락 실행 → 3개 ProxyAdmin(UP·타임락·거버넌서) 소유권 이전 → 타임락 코드 업그레이드 → ETH/USDC/UP ~$18.1K 인출(02:32~02:48Z) → 13:14~13:45Z 업그레이드된 Lock들이 **제3자 지갑**에서 200·584.83·110.72 USDC 인출. 플래시런 0 — 순수 사회공학 통과. 피해 반경 = 재무 → 업그레이드 권한 → 사용자 예치·승인.
+- Source: https://unchainedcrypto.com/unlock-dao-hit-in-malicious-governance-attack-18100-withdrawn-so-far/
+
+## 2026-12-01 — 무손실 프로토콜 이벤트 (관찰 · 블랙 12-02)
+
+- Cosmos Hub: 블록 생산 중단(높이 34,125,530, 11-30) → 미악성 취약점 패치(Gaia v29.2.0) 후 12-01 재개 — 자금 영향 0. Buda: 제3자 회계 데이터 유출(~190,000 사용자) — 플랫폼·자금 무영향(11-30 공개). Krystal: 11-21 내부 서비스 침해로 자동화 이더리움 주문 조작 ~$310K 공개(11-30 — 사건은 창 외, 공개가 미실행 창). ZIG Chain: Permapod 잔여 이슈 봉쇄 목적 생산 중지(UPDATE).
+- Source: https://rektradar.xyz/web3-daily-exploits-01-dec-2026-xrpcafe-19k-launchpad-drain/ (동일 페이지 관찰 섹션)
