@@ -3902,3 +3902,23 @@ Matrix: 42 → **44 vectors**. Incidents timeline updated.
 **판정**: **신규 코드-레벨 CRITICAL/HIGH 0**(A6는 기존 CRITICAL의 실행 경로 확정) · 신규 구조 **0** · A6 **day 114** · PART A 강화 2(B15·A185) · ☐295 신설.
 
 **Sources**: 로컬 `microstable/solana/programs/microstable/src/lib.rs` (`:2320`·`:2395`·`:1353-1369`·`:1207-1330`·`:1354-1381`·`:1895-1929`·`:574-632`·`ProtocolState` 정의) · `solana/keeper/src/{utils.rs:43-44,896,1003, hermes.rs:61-69, main.rs}` · `microstable/{Cargo.lock, solana/Cargo.lock}` · `microstable/docs/index.html` · https://raw.githubusercontent.com/rustsec/advisory-db/main/crates/curve25519-dalek/RUSTSEC-2026-0620.md · https://rektradar.xyz/web3-daily-exploits-29-nov-2026-pots-ibs-5-7m-privileged-mint/
+
+## 2026-12-02 — 일일 점검 (A6 day 116 — 코드 116일째 불변 · 12-01 미실행 백필 회수)
+
+**코드 상태(실측)**: HEAD `23c0163` · dirty 40 · `lib.rs` 161,059B / mtime 2026-02-28 13:21:13 — 11-13 베이스라인·11-30과 동일(변경 0) → 캐리 승계 + 금일 신규 렌즈 4건(A200 XRPCafe · C23 Unlock DAO · A201 libcrux-ecdsa · A2+A10 EOS 백필) 실코드 대입. **12-01 03:00 KST 배치 미실행**(커밋 0·배치 0 — day 115 결번)을 본 12-02 통합 점검으로 회수.
+
+| 벡터 / 렌즈 | 판정 | 근거(직접 실측) |
+|---|---|---|
+| **A6 민트 권한 비대칭** | ❌ CRITICAL (day 116) | `:2320-2321` Deposit `#[account(mut, mint::authority = protocol_state)]` 핀 존재 vs `:2395-2396` Redeem `#[account(mut)]` **핀 부재** — 캐리(블루팀 지시 ① 재게시) |
+| **A10 burn CPI authority=user** | ⚠️ HIGH 유지 | `:1360-1370` `token::burn(from: user_mstb_ata, authority: user)` — 실제 burn 콜사이트 **유일**(`:1209`는 FIX PTV2-012 주석). **A2+A10 EOS 렌즈 재판정**: LP 싱크 경로 부재(`sync` 유일 히트 `:3416` = fee_rate 레거시 별칭 주석) — 반사토큰 이중계정 루프의 전제(공개 burn + 풀 리저브 결합) 자체가 없음 |
+| **A200 신뢰-승격 지급 기록 주입 (신규 named)** | ✅ NOT ACTIVE(온체인) / ⚠️ keeper 평면 = HERMES-H1 수렴 | 지급 3경로 전부 **프로그램 소유 상태에서 유도**: ① `claim_stake:636-668` — 지급액 = PDA `record.stake`(`:649`) + 에스크로 lamports **실시간 측정**(`:654-665`) + 삼중 키 결속(`:637-646`) + 상태/시간 게이트(`:647`) ② redeem payout `:1378-1410` — vault `total_deposits`·`supply_before` 유도 + CR-01 정준 민트/볼트 바인딩(`:1281-1300`) + `min_out` 슬리피지 가드(`:1408-1410`) ③ 가격 기록 — `update_oracle:671-704`(2-of-3 쿼럼 `:679` + `manual_oracle_mode_expiry` `:686-689` + `PRICE_MIN/MAX`·confidence·staleness `:692-704`) / `update_oracle_pyth:819-825`(쿼럼) / `set_pyth_feed:761-767`(쿼럼). **사용자 제출 기록이 지급·가격 평면에 도달하는 경로 0** — XRPCafe의 "업로드→지급 승격" 축 없음. keeper `HermesPostedUpdate`(hermes.rs:61-69, 7필드)는 `signature` 있으나 **`posted_price_account` 부재** → A200 keeper 판본 = **기존 HERMES-H1 HIGH 캐리에 수렴(신규 미아 아님)** · ☐300 신설 |
+| **C23 Governance Attack 강화 렌즈 (Unlock DAO)** | ✅ NOT ACTIVE(구조적) | `governor|transfer_ownership|ProxyAdmin|proxy` **0매치** · `proposal*` 6히트 전부 에이전트 평판 카운터(`:1520-1523`·`:2704-2705`·`:4142-4143`) · 유일 timelock = **방어 기제**(keeper 회전 2단계 `:1895-1927` — 쿼럼 + `KEEPER_ROTATION_DELAY_SLOTS` + `KeeperRotationTimelockActive`) · Unlock 사고 사슬(투표 통과→ProxyAdmin 소유권 이전→Lock 업그레이드→제3자 인출)의 온체인 대응물 없음 — 권한 평면은 쿼럼+타임락으로 한정. `devnet_force_reinit:2010`(쿼럼/타임락 우회) = `#[cfg(feature="devnet-admin")]` **이중 컴파일**(`:22-51` — prod 스탈레니스 120/20/45 vs devnet 600/300) + **keeper 시작 거부 게이트**(utils.rs:896-931 · :1003-1031 env 핀 하드페일) |
+| **B45 업그레이드 권한(배포 델타)** | ⚠️ 부분방어 유지 | **Unlock 렌즈 재판정 — 방어 충실도 확인**: `verify_upgrade_authority_immutable`(keeper utils.rs:896-931) — None(불변) 통과 / allowlist multisig 경고 후 통과 / 그 외 **keeper 시작 거부(ALERT+Err)** + `enforce_upgrade_authority_pinning`(`:1003-1031`, EXPECTED=none\|pubkey 불일치 시 하드페일). 잔여 = allowlist multisig가 살아있는 한 "업그레이드 가능" 상태 자체가 Unlock의 공격 평면 — immutable(None) 전환 시까지 캐리 |
+| **A201 libcrux-ecdsa P-256 타이밍 (신규 named)** | ✅ NOT ACTIVE(트리 밖) | 양 록 `libcrux-ecdsa` 0매치 — keeper 서명은 RPC 경유 ed25519. ☐301 예방 게이트 |
+| **아카이브-추출 4번째(sevenz-rust2 0624) · sad-rsa 0622 · snow 0626 · wavers 0623** | ✅ 트리 밖 | 양 록 0매치(실측 12-02) |
+| **B83 quinn-proto 0.11.13 · ☐182 rustls · ☐205 tokio · ☐206 openssl** | ⚠️ HIGH/부분방어 유지 | 캐리(전일과 동일 — 미패치 핀·openssl 0.10.75 vs upstream 0.10.82+) |
+| **대시보드 CSP (docs/index.html)** | ✅ 방어 유지 | `script-src 'self'`(스크립트 unsafe-inline 0) · `object-src 'none'` · `base-uri 'none'` · `frame-ancestors 'none'` · connect-src RPC 허용목록 · 인라인 onclick 핸들러 0 |
+
+**신규 CRITICAL/HIGH: 0** — 금일 판정 전량 기존 캐리(A6 CRITICAL day 116 · A10/HERMES-H1/B83 HIGH · B45/☐182/☐205/☐206 부분방어). 신규 렌즈 4건이 새 미아를 만들지 않음(⚠️ 1건 = HERMES-H1 수렴).
+
+**블루팀 지시(캐리 재게시 — 변화 없음)**: ① **A6**: Redeem 측 `mstb_mint` 선언에 `mint::authority = protocol_state` 핀 추가(또는 민트 권한의 다중서명/PDA 전환) — `lib.rs:2395-2396` ② **HERMES-H1/A200(☐300)**: `HermesPostedUpdate`에 `posted_price_account: Pubkey` 필드 추가 + 게시·등록 경로에서 동일성 검증 ③ **B83**: quinn-proto 0.11.13 → 패치판 상향 ④ **B45**: 최종 배포에서 upgrade authority `None`(immutable) 전환 — multisig allowlist 유지 시 keeper 시작 게이트 의존을 배포 문서에 명시.
