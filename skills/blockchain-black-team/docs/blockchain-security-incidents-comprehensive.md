@@ -1385,3 +1385,43 @@
 
 - Cosmos Hub: 블록 생산 중단(높이 34,125,530, 11-30) → 미악성 취약점 패치(Gaia v29.2.0) 후 12-01 재개 — 자금 영향 0. Buda: 제3자 회계 데이터 유출(~190,000 사용자) — 플랫폼·자금 무영향(11-30 공개). Krystal: 11-21 내부 서비스 침해로 자동화 이더리움 주문 조작 ~$310K 공개(11-30 — 사건은 창 외, 공개가 미실행 창). ZIG Chain: Permapod 잔여 이슈 봉쇄 목적 생산 중지(UPDATE).
 - Source: https://rektradar.xyz/web3-daily-exploits-01-dec-2026-xrpcafe-19k-launchpad-drain/ (동일 페이지 관찰 섹션)
+
+## 2026-12-05
+
+### CHMPSTR — NFTStrategy arbitrary-call + Seaport self-order (Ethereum)
+- ~06:27Z: attacker `0xe969ef90…` called NFTStrategy `buyTargetNFT` (`0x3ca20831…`) with **target = Seaport**; the strategy listed its full inventory (362-366 Chimpers, Quirkies, Sweeps) at **1 wei as its own offerer** — Seaport legitimately skips signature validation when offerer==caller, and the order settled via the strategy's **standing OpenSea conduit approval**. Zero authentication bugs combined into full-inventory drain. 06:41-52Z ~19-22 NFTs sold; 06:58Z wallet frozen; 10:13Z treasury recovered 343 Chimpers (tx `0xeeb1f0b…`). Realized loss: sold fraction only (score $0). Vector: **A205 (new)**. [rektradar 12-05](https://rektradar.xyz/web3-daily-exploits-05-dec-2026-peakdefi-34k-referral-flash/)
+
+### PeakDeFi — instant-balance referral commission (Ethereum) [attack 12-04T12:40Z, first reported 12-05]
+- 50M USDC Morpho flash loan → deposit → attacker-controlled referral registered → commission computed from the *current-cycle pool* (inflated by momentary deposit) → 33,819.89 USDC paid out → withdraw + repay. Commission eligibility assumed persistent deposits. ~$33.8K. Vector: **A2** reinforcement (snapshot-predicate vs persistence). [rektradar 12-05](https://rektradar.xyz/web3-daily-exploits-05-dec-2026-peakdefi-34k-referral-flash/)
+
+## 2026-12-04
+
+### Maverick — suspected Position NFT / Aave interaction (unconfirmed, ~$180K)
+- TenArmor early warning: Position NFT mint + Aave position interaction (BSC block 137292785, ETH block 26553545); vulnerability & loss unconfirmed. Listed unfinalized. Vector: watch. [rektradar 12-04](https://rektradar.xyz/web3-daily-exploits-04-dec-2026-maverick-180k-suspected-position/)
+
+### wasmtime advisory batch — 24 RustSec advisories (protocol event)
+- advisory-db commits 12-04T22:47Z/23:15Z: wasmtime 20 + wasmtime-wasi-http 4 (0629-0645: failure-but-transmitted body write, nested-BodyWithPrefix host stack overflow, non-exported-instantiation memory corruption, Cranelift spillslot/jump overflow, fuel-vs-runtime divergence, missing Spectre guards on memory.copy/fill, stale-exit resource.drop, cross-thread stack limits). Tree: 0 matches — LATENT. Vector: **D34** reinforcement.
+
+## 2026-12-03
+
+### Hydration (Polkadot) — unauthorized Wormhole price message → SPY oracle $2B (confirmed loss ~$2.23M / 1,421 ETH)
+- Unauthorized Wormhole price message set SPY oracle to $2B; under-collateralized borrowing drained ~1,421 ETH; operations paused, paths closed, remaining funds frozen on-chain, bounty offered. Mechanism of "unauthorized" pending RCA. Vector: **A3** reinforcement (cross-chain price-message axis, RCA WATCH). [rektradar 12-03](https://rektradar.xyz/web3-daily-exploits-03-dec-2026-apechain-987m-hydration-223m/)
+
+## 2026-12-02
+
+### ApeChain — delegation-target destruction state duplication ($9.87M, native yield flaw)
+- Attacker delegated native yield to a contract, destroyed it in the same tx (SELFDESTRUCT; revert did not occur) — the yield ledger cleanup lost the race to runtime balance confirmation, leaving a copied balance; repeated 28× in one transaction: 1 APE → ~268M APE. 138M unbacked APE bridged via the official LayerZero OFT → 138M *real* APE unlocked on Ethereum ApeChain staking (~$9.87M; ~4,432 ETH sold). Chain halted (Caldera/Arbitrum Orbit), ~130M frozen, SEAL Whitehat Safe Harbor bounty (cap 989,598 USDC). 0xQuit: flaw in the chain's yield code, not the token or bridge. Vector: **A204 (new)**; channel axis → purple META-92. [rektradar 12-03](https://rektradar.xyz/web3-daily-exploits-03-dec-2026-apechain-987m-hydration-223m/)
+
+### CTC Chain — same upstream flaw, two exploits (launchpad 17.73M CTC recovered; 1B unbacked USD1 evaporated)
+- Auction contract exploited (~17.73M CTC, fully recovered); hours later the **USD1 token contract** lost 1B unbacked USD1 (sold on DEX; bridge halted). Vulnerable upstream component identity undisclosed → WATCH. Vector: unbacked-issuance family coordinates; sibling-isolation axis owned by purple ☐275/☐306.
+
+### Klever — cloud infra compromise → foundation signer key → 67.76M KLF dump (no smart-contract/user-key involvement)
+- Cloud infrastructure intrusion reached the signing key of one operational foundation wallet; 67.76M KLF transferred & market-sold → KLV price collapse. Consensus, protocol, user keys unaffected. Vector: **B15** operational-key sub-pattern reinforcement.
+
+### Full Sail (Sui) — shutdown announcement (follow-on of the 2026-08-29 Switchboard admission-forgery incident)
+- 12-05: protocol announced shutdown after the 08-29 incident (Switchboard signing-key admission forgery; ~$91K drained from three vaults; feed halt on 4 chains). Deposits/rewards stopped; team compensation from own liquidity. Timeline-only — already absorbed (A3 sub-pattern). [dcns.ru](https://dcns.ru/news/2898)
+
+## 2026-12-01 (black timeline backfill; first reported 12-01, absorbed by purple 12-05)
+
+### Electrum-LTC — legacy client signature-verification flaw actively exploited (client-plane)
+- Litecoin Foundation PSA: high-risk signature-verification flaw in older Electrum-LTC clients actively exploited with malicious servers + RBF; real (undisclosed) LTC losses. Update required. Vector: client-plane (purple ☐293). [rektradar 12-02](https://rektradar.xyz/web3-daily-exploits-02-dec-2026-unlock-19k-gov-electrum-ltc-rbf/)

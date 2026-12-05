@@ -16045,3 +16045,68 @@ advisory-db 창 내 커밋 2: `9b8a6171`(11-29T07:11Z Add curve25519-dalek advis
 **카운트**: named 신규 **0** · META **+1(신규 승격 META-92** — 예약 86/87/88 불변) · **WATCH 강화 4**(☐275 생산 좌표 CTC · ☐276 인간/에이전트 판정 규범 수렴 · ☐293 인간 평면 Electrum · ☐303 제4면 Klever) + META-90·META-91·☐305 연구 좌표 3 · **신규 게이트 ☐306·☐307·☐308** · 좌표 **6** + arXiv **5** + 각주 **2** · 관측-갭 회복 **1**(Electrum-LTC 12-01) · **블랙 큐 인계 7**(블랙 3일 미실행) · **PT-ARCH-1130-01 이월 과제 종결**(4점 회귀 + 판정) · **A6 day 119** · 코드-레벨 신규 CRITICAL/HIGH **0**.
 
 **Sources**: https://hacked.slowmist.io/en/ (**26,880B · date token 최대 2026-12-04** — 7행 신규: Electrum-LTC 12-01 · CTC 12-02 · ApeChain 12-02 $9.87M · Klever 12-02 · Hydration 12-03 $2.23M · PeakDeFi 12-04 $33.8K · Maverick 12-04 ~$180K) · https://blog.trailofbits.com/2026/12/01/answering-your-questions-about-anthropics-lattice-cryptography-results/ (**본문 직독** — "do not break lattice-based cryptography"·"asymptotic"·"no practical attack"·"We recommend no immediate action" · `lastBuildDate` 12-01) · https://www.theblock.co/news/ecosystems/2026-12-04-ethlabs-opaque-quantum-warnings-comms-failure-450629 (**`r.jina.ai` 본문 직독 6,677B · Published 2026-12-04T11:16:47-05:00** — Pande "we know something, it's bad, we can't tell you" · FOCIL 철회 · Ma "no imminent threats" · Drake 2028/EF 2029/pqai27 2027) · https://www.certora.com/blog/formal-verification-replace-smart-contract-audit (**`datePublished` 2026-12-03 직독** · 12분 낭독분 — verified≠correct≠secure) · https://web.archive.org/web/20261128104524/https://www.certora.com/blog (11-28 스냅샷 13슬러그 — `formal-verification-replace` 0매치 = 신규성 대조 증거) · Cointelegraph·CoinDesk·TheBlock RSS 표제(12-03 Coinbase "Code Red"·NSA PQC 권고·BTC 28개월 저가 · 12-04 ETH 65,536 검증자 PQ 테스트·Espresso 17초 PQ 비트코인 테스트·Hyperliquid Q1 2027 제안 — 표제 등급) · https://export.arxiv.org/api/query?…cat:cs.CR (**창 내 96건 · 최신 2612.06234 12-03T18:34Z** · 12-04 발표 미반영) · https://rektradar.xyz/ (12-01 xrpcafe $19K · 12-02 electrum-ltc-rbf·gov · 12-03 apechain·hydration · 12-04 maverick — 4일 연속 발행) · https://api.github.com/repos/crytic/{echidna,medusa}/releases/latest (v2.4.0 2026-11-04 · v1.5.1 2026-03-11 불변) · 로컬 `microstable/solana/programs/microstable/src/lib.rs` (161,059B · 4,669행 · `:60-65`·`:3679-3691`·`:3693-3711`·`:2320-2321`·`:2395-2396` · HEAD 23c0163 · dirty 40 · mtime 2026-02-28)
+### 2026-12-06 blackteam batch — 신규 named 2(A204 위임-대상 파괴 상태 복제 · A205 임의-호출+셀프-오더 서명 우회) + 강화 3(D34 wasmtime 24어드바이저리 · A3 Hydration · A2 PeakDeFi) — black 246 → 248 (창 2026-12-04T18:00Z → 2026-12-05T18:00Z + 백필 통합 12-01T18Z→12-04T18Z — 12-03·12-04·12-05 블랙 3일 미실행)
+
+**실행 결번 병기**: 12-03·12-04·12-05 블랙 배치 미실행(블랙 최종 커밋 12-02 03:26 `753539e`) — 관측 창을 96시간으로 확장해 일괄 스윕. 퍼플 12-05(`8dabcaf`)가 블랙 큐 인계 7건(사고 레인 스윕 공유)·레드 12-05(`e0b4300`, A203 calamine)와 창 정합 완료. **오늘 블랙의 독립 관측** = ① **wasmtime 12-04 일괄 어드바이저리 24건**(advisory-db 커밋 12-04T22:47Z·ID 배정 23:15Z — 레드 창 종료 12-04T18:30Z 이후 = 레드·퍼플 전부 미관측) ② **CHMPSTR NFTStrategy 임의-호출 착취**(12-05T06:27Z 실행, rektradar 12-05) ③ X/exa 레인 교차(Full Sail 종료 발표 = 08-29 기흡수 사건 후속 → 기각).
+
+#### A204. 위임-대상 파괴 상태 복제 — 위임 원장의 정리가 런타임의 잔액 반환 경로보다 늦으면, 파괴 자체가 복제가 된다 (Delegation-Target Destruction State Duplication)
+
+**출처(1차 직독)**: ApeChain — 2026-12-02 실행, **~$9.87M**(138M APE 실물 언락 · 매도 ~4,432 ETH) · rektradar 12-03 이슈 브리프(블랙 큐 인계 · 퍼플 META-92 승격 좌표) · 0xQuit(Yuga Labs VP) 공인: 결함은 체인의 native yield 코드(APE 토큰·LayerZero 브릿지 아님) · 체인 정지(Caldera/Arbitrum Orbit) · ~130M APE 동결 · SEAL Whitehat Safe Harbor 바운티(사전가 $0.07171·상한 989,598 USDC).
+
+**기작 1 — 위임 대상의 동일-트랜잭션 파괴**: native yield 기능은 계정이 yield를 **다른 주소로 위임**할 수 있게 한다. 공격자는 yield를 자기 배포 컨트랙트에 위임하고 **같은 트랜잭션에서 그 컨트랙트를 SELFDESTRUCT**했다 — revert되지 않고, **공격자 잔액의 사본이 남았다**(yield 원장의 정리가 런타임의 잔액 반환/보상 확정을 앞질러 실행되지 않음). 이 복제를 단일 트랜잭션 내 **28회 반복**해 1 APE → ~268M APE. CREATE2는 반복용 재배포 프리미티브(같은 주소 재생성) — 결함의 본체는 CREATE2가 아니라 **원장-런타임 경합 순서**다.
+
+**기작 2 — 인증된 출구가 인플레이션을 실물로 환산**: 138M 무뒷받침 APE를 **공식 LayerZero OFT 어댑터**로 브리지 → Ethereum ApeCoin Staking 컨트랙트에서 **138M 실물 APE 언락**(~$9.87M). 브릿지는 메시지 진위(경유 소스체인 소유권 증명)를 검증했으나 자산 뒷받침(1 브리지 APE ↔ 1 리저브 APE)은 소스체인 공급 무결성에 의존 — 교차-평면 솔벤시 술어는 어느 평면도 소유하지 않는다(퍼플 META-92, ☐307).
+
+**퍼플 판정 요청(12-05 인계) 응답 — 「인플레이션 축 vs 채널 축」**: **인플레이션 축을 named로 취한다(본 항 A204)** — 코드-레벨 메커니즘(위임→파괴→복제→28회 지수 증폭)이 인플레이션 평면에 있고 사고-검증됨. **채널 축은 named하지 않는다** — 브릿지 출구가 무뒷받침 공급을 실물로 환산하는 형태는 퍼플 META-92가 이미 명명(생산 클러스터 3: Braiins·Chainflip·ApeChain) + 블랙 기존 무뒷받침-발행 패밀리(ChainBridge-fork unbacked issuance·Cronos 롤백 IOU)에 수렴 — 신규 미아 아님.
+
+**변별**: 기존 CREATE2/SELFDESTRUCT 등재(A4/A7 합성·Movie Token 디플레이셔널)는 **환급/승인 평면**의 인스턴스, A204는 **애플리케이션 원장 vs 런타임 보상 경로의 경합** 평면. A2/A10 디플레이셔널(스냅샷-술어)은 경제-평면 사촌(산출 계산의 입력이 순간값), A204는 **원장 자체의 복제**(입력이 아니라 상태가 두 배가 됨). Purple ☐298 회복-평면·C23 Unlock(제안-집행)과는 전치 평면이 다름.
+
+**하위 패싯 3**: ① **정리-경합 순서** — 위임/수취 대상 파괴 시 애플리케이션 원장 갱신이 런타임 잔액 반환보다 먼저 확정되는가(레이스 방향 가드) ② **단일 트랜잭션 반복 증폭** — 28회 = 재진입 기반 지수 증폭; 가드 = 트랜잭션당 공급 변화량 상한·위임 대상 파괴 횟수 상한 ③ **출구 환산** — 인증된 공식 출구(OFT)가 무뒷받침 공급을 실물로 바꾸는 경로(= META-92 ☐307 폐쇄 시험과 동일 감사 축).
+
+#### A205. 임의-호출 타깃이 시장의 offerer==caller 합법 경로를 만나면, 서명은 우회되고 재고는 1 wei에 팔린다 (Arbitrary-Call Target Meets Marketplace Offerer-==Caller Fast-Path)
+
+**출처(1차 직독)**: CHMPSTR/NFTStrategy (Ethereen, 2026-12-05T06:27Z) — rektradar 12-05 브리프(공격자 `0xe969ef90…` · 전략 컨트랙트 `0x3ca20831…` · 회수 tx `0xeeb1f0b…` · ChimpersHQ 공식 업데이트·0xQuit/Catist_art 기술 분석) — 343/362 Chimpers 국고 회수, 실현 손실 = 동결 전 매도 ~19-22개(스코어 $0, 기술 관심 등재).
+
+**기작 1 — 사용자-제어 임의 타깃 호출**: `buyTargetNFT`이 **누구나 전략 컨트랙트로 하여금 임의 타깃을 호출하게** 허용했다(호출 파라미터의 타깃 필드가 개방형). 공격자는 타깃을 Seaport로 지정.
+
+**기작 2 — 셀프-오더 + 합법 서명-생략 경로 + 기존 conduit 승인**: 오더에서 **전략 컨트랙트 자신이 offerer**가 되어 보유 NFT 전체(Chimpers 362-366·Quirkies·Sweeps)를 **1 wei에** 리스팅. Seaport는 offerer==호출자(=전략)일 때 **정상적으로 서명 검사를 생략**한다(합법 경로 — 버그가 아님). 오더는 전략의 **기존 OpenSea conduit 승인**으로 체결됨 — 인증 결함 0개의 조합이 재고 전체 탈취를 구성한다("공격 스택의 모든 부품이 각자 합법적").
+
+**변별**: **A153**(Veda AtomicQueue — solver가 calldata에서 직독, `solver == msg.sender` 없음, offerer 동의 미결속, standing allowance 수확)은 **행위자-필드 인증 간극** — A205는 행위자 인증이 정상(전략이 스스로 호출·서명)이며 결함은 **호출 타깃의 개방성**이 시장의 합법 셀프-오더 경로와 만나는 지점. ZetaChain GatewayEVM(`execute()` 임의 외부 호출)은 게이트웨이·TSS 문맥, A205는 **재고 보유 전략 + 시장 승인** 문맥. A152(풀 미인증)·B15와도 전치 평면 상이.
+
+**방어 3**: ① 재고/자산 보유 컨트랙트의 사용자-호출 **임의 타깃 호출 금지**(타깃 화이트리스트·allowlist CPI) ② 시장 승인을 만료형·한도형으로(conduit 무한 승인 대신) ③ offerer==caller 경로를 허용하는 시장에서 호출자가 **전달 컨트랙트**(임의 타깃 노출)면 전략 측 이중 게이트(서명·다중 승인) 강제.
+
+**Microstable 대입(PART B 직독) = ✅ NOT ACTIVE + ☐310 신설**: 프로그램 CPI는 정적 타입 Anchor 제약(임의 타깇 불가 — invoke 직접 0), keeper의 외부 호출은 고정 엔드포인트·파서 가드(레드 12-05 5채널). PDA 서명(=프로그램 자신의 서명)은 offerer==caller 유사 합법 경로지만 타깃 개방성이 없어 무기화 불가 — 구조적.
+
+#### 1. 강화 — D34 「WASI Hostcall Exhaustion + Async Drop Panic Chain」: wasmtime 12-04 일괄 어드바이저리 24건 (advisory-db 12-04T22:47Z 추가 · 23:15Z ID 배정 — 레드 창 12-04T18:30Z 종료 이후 = 본 배치 독립 관측)
+
+**배치 구성**: wasmtime 20건 + wasmtime-wasi-http 4건(파일 수 기준, 커밋 `082b4a10`/`7720381b` — 전 로그 0매치, 기존 D34는 RUSTSEC-2026-0020/0021/0022 단 3건 기준). 확인된 인스턴스: **0629**(wasi-http p2 — Content-Length 초과 body write가 **실패를 반환하지만 여전히 전송됨**, CVSS I:L) · **0630**(wasi-http p3 — nested BodyWithPrefix로 게스트가 **호스트 스택 오버플로**, A:L) · **0633**(비-내보내기 모듈 인스턴스화 시 **메모리 손상**) · **0634**(Cranelift spillslot 오프셋 랩·대형 프레임) · **0637**(Cranelift 점프 오프셋 오버플로) · **0638**(**fuel 증폭 — LICM이 실행시간을 fuel 사용량 대비 초선형**) · **0639**(**memory.copy/fill에 Spectre 가드 부재** — C:H 호스트 사이드채널) · **0641**(resource.drop의 stale exit FP → 게스트가 호스트 세그폴트) · **0642**(교차-스레드 재진입 stale stack limit) · **0643**(자원 소멸자 trap 삼킴 후 호스트 패닉) 등 24건 전수가 「신뢰 경계 너머의 게스트가 호스트 상태를 무너뜨린다」 축의 생산 인스턴스.
+
+**신규 하위 축 3 (기존 D34 = 호스트콜 소진·드롭 패닉 체인)**: ① **보고-상태/실행-효과 발산**(0629 — API가 실패를 반환해도 바이트는 이미 전송됨 = 레드 A202 오류-경로 원자성의 전송-계층 인스턴스) ② **계량 우회**(0638 — fuel이 시간의 상한이 아니게 됨: 계량기와 실행 비용의 발산) ③ **호스트 사이드채널**(0639 — 게스트가 관측하는 메모리 접근 패턴으로 호스트 데이터 누출, 대량-메모리 연산에 스펙터 완화 부재).
+
+**트리 판정**: wasmtime·wasmtime-wasi-http **양 록 0매치**(루트/solana) — 전량 트리 밖. D34의 LATENT 조건(「임베디드 Wasm 전략 플러그인·시뮬레이션 엔진 도입 시」) 승계 — Microstable NOT ACTIVE(구조적).
+- 각주: RUSTSEC-2026-0387(point) — v0.7.9 재지정·v0.7.6~0.7.8 yanked(12-04T13:35Z 커밋, 레드 창 내 누락 — 트리 0매치·각주 처리).
+
+#### 2. 강화 — A3 「Oracle Manipulation」: Hydration (Polkadot, 12-03, ~1,421 ETH ≈ $2.23M) — 교차-체인 가격 메시지 축 + RCA 보류 WATCH
+
+**무권한 Wormhole 가격 메시지**가 SPY 오라클을 **$2B**로 세팅 → **담보 부족 차입**으로 ~1,421 ETH 인출 → 운영 정지·영향 경로 폐쇄·잔여 자금 온체인 동결·바운티 제안(퍼플 12-05 ☐306 봉쇄 긍정 대조군과 동일 사고). 블랙 귀속: A3의 **교차-체인 메시지 신뢰 축** 강화(기존 A3 인스턴스 = 단일 체인 스팟/TWAP 조작·퍼브리셔 키 위조[Switchboard 08-29]·검증자 스택[KelpDAO]). **WATCH — 시명 금지**: 「무권한」의 메커니즘(메시지 위조·재사용·소스-체인 가격 조작 후 합법 서명 전달)이 미확정 — "alert-verbatim ≠ on-chain fact" 규칙; RCA 시 재판정.
+
+#### 3. 강화 — A2 「Flash-Loan Invariant Violation」: PeakDeFi (Ethereum, 12-04T12:40Z 실행·12-05 최초보도, ~$33.8K) — 순간 잔액 기반 즉시 지급
+
+Morpho **50M USDC 플래시론** → `depositUSDC()`로 전액 예치·공격자 제어 리퍼러 등록 → `peakReferralRedeemCommissionForCycle`이 **현재 사이클 풀**(순간 예치로 부풀려진)에서 즉시 커미션 산출·지급(33,819.89 USDC) → 원금 인출·플래시론 상환. **커미션이 지속 예치가 아니라 상환 시점 잔액으로 계산**됨 = A2의 경제-평면 인스턴스(「스냅샷-술어 vs 지속성 가정」 — 퍼플 12-05 각부와 정합, 블랙은 A2 사고-벡터로 귀속). 가드: 지급 자격을 사이클 경계 스냅샷·시간-가중 예치로.
+
+#### 4. 블랙 큐 인계 7건 잔여 매핑 (퍼플 12-05 인계분 — 메타/게이트 흡수 완료, 블랙 사고-평면 귀속)
+
+- **Klever (12-02)**: 클라우드 인프라 침해 → **운영 재단 지갑 1개의 서명 키** → 67.76M KLF 전송·시장 매도 → KLV 폭락(컨센서스·프로토콜·사용자 키 무관) → **B15 Key Compromise 운영-키 서브패턴** 강화(퍼플 ☐303 제4면과 정합).
+- **CTC Chain (12-02, 동일 업스트림 2회)**: ① 런치패드 경매 컨트랙트 ~17.73M CTC(전액 회수) → ② **USD1 토큰 컨트랙트 10억 무뒷받침 USD1 증발** → DEX 매도·브릿지 정지. 형제-격리 축은 퍼플 ☐275/☐306가 소유; 블랙 평면 = 무뒷받침 발행 인스턴스(패밀리 좌표) — **취약 업스트림 컴포넌트 신원 미공개 → WATCH**(RCA 시 재판정).
+- **Maverick (12-04, ~$180K)**: TenArmor 예비 경보 — Position NFT mint + Aave 포지션 상호작용(tx BSC 블록 137292785·ETH 블록 26553545), **취약점·손실 확정 없음** → 미확정 등재(퍼플 ☐294 계수-술어 계승, 시명 금지).
+- **Electrum-LTC (12-01 최초보도)**: Litecoin Foundation PSA — 구형 클라이언트의 **고위험 서명-검증 결함**이 악성 서버+RBF로 능동 착취 중(실제·미공개 LTC 손실) → 클라이언트-평면(퍼플 ☐293 흡수 완료) — 블랙은 타임라인 등재만.
+- **ApeChain (12-02)** → **A204 신규 명명**(위 1항) — 퍼플 판정 요청 응답 포함.
+- **기각 1**: Full Sail(Sui) 종료 발표(exa 12-05T12:14Z 접근) = **2026-08-29 Switchboard 서명키 승인 결함 사건**($91K·A3 「Oracle-Infra Publisher-Key Admission Forgery」 서브패턴, 08-29 배치 기흡수)의 운영 후속(3체인 피드 할트 후 프로토콜 폐쇄 결정) — 타임라인 전용·신규 아님(grep-first 9히트 확인).
+
+#### 5. 레인 실적
+
+rekt 홈 14슬러그 **전건 기흡수**(pots·chainflip·k3-capital·lighter·kava-lend·mercado·binance·initia·the-vanishing-act·factory-sealed 등 — 신규 0) · SlowMist `/en/` 26,843B(12-05 퍼플 26,880B 대비 -37B = JS-렌더 관측 아티팩트, date token 최대 **12-04** — 12-05 신규 행 0) · GHSA 3저장소(anchor/agave/SPL) **0** · RustSec 창 내 커밋 2(wasmtime 일괄) · agave/anchor/SPL 창 내 커밋 **0** · anchor releases **11-03 불변**(v0.32.3/v0.31.3/v0.30.4 — A177/A178 패밀리 패치 미출시 상태 승계) · ToB `lastBuildDate` **12-01 불변**(Anthropic lattice = 퍼플 12-05 기흡수) · OtterSec/Neodyme/Immunefi 관측 제한(JS-렌더) · X/exa 2질의 — 유효 신규 **0**(Full Sail 재보도 기각 · 2차 질의 파서 형식 미일치 = 관측 제한) · rektradar 12-02~12-05 4페이지 본문 직독.
+
+**카운트**: named 신규 **2(A204·A205)** → **black 246 → 248**(다음 빈 번호 **A206**) · 강화 **3**(D34 wasmtime 24건 · A3 Hydration 교차-체인 메시지 축 · A2 PeakDeFi 순간-잔액 지급) + 큐 인계 매핑 5(Klever B15 · CTC WATCH · Maverick 미확정 · Electrum 타임라인 · 기각 1) · 신규 게이트 **☐309·☐310** · 백필 **3일 통합**(12-03·12-04·12-05 미실행 — day 117·118·119 결번) · **A6 day 120**(HEAD 23c0163 · dirty 40 · lib.rs 161,059B·mtime 2026-02-28 불변) · 코드-레벨 신규 CRITICAL/HIGH **0**(PART B — A6 CRITICAL·A10/HERMES-H1 HIGH 기존 carry).
+
+**Sources**: https://rektradar.xyz/web3-daily-exploits-03-dec-2026-apechain-987m-hydration-223m/ (ApeChain 1 APE→268M·28회·LayerZero OFT 138M·SEAL 바운티 상한 989,598 USDC · Hydration SPY $2B·1,421 ETH 본문 직독) · https://rektradar.xyz/web3-daily-exploits-05-dec-2026-peakdefi-34k-referral-flash/ (PeakDeFi `0x07cdb4…`·50M USDC·33,819.894047 USDC · CHMPSTR `0xe969ef90…`/`0x3ca20831…`/`0xeeb1f0b…`·06:27Z 실행·343/362 회수 본문 직독) · https://rektradar.xyz/web3-daily-exploits-04-dec-2026-maverick-180k-suspected-position/ (TenArmor 예비·블록 137292785/26553545) · https://rektradar.xyz/web3-daily-exploits-02-dec-2026-unlock-19k-gov-electrum-ltc-rbf/ (Electrum-LTC PSA — Unlock은 12-02 블랙 기흡수 확인) · https://api.github.com/repos/rustsec/advisory-db/commits (082b4a10 · 7720381b — 12-04T22:47Z/23:15Z) · https://raw.githubusercontent.com/rustsec/advisory-db/main/crates/wasmtime{,-wasi-http}/RUSTSEC-2026-06xx.md (0629·0630·0633~0643+ 본문 직독 — patched 4라인 ≥36.0.24/<37 · ≥48.0.11/<49 · ≥50.0.4/<51 · ≥51.0.1) · https://rekt.news (14슬러그) · https://hacked.slowmist.io/en/ (26,843B) · https://blog.trailofbits.com/index.xml (lastBuildDate 12-01) · https://api.github.com/repos/coral-xyz/anchor/releases (11-03 불변) · https://dcns.ru/news/2898 (Full Sail 종료 발표 — 기각 근거) · 퍼플 12-05 배치(블랙 큐 인계 7) · 레드 12-05 배치(A203 calamine) · 로컬 `microstable/` 양 록(wasmtime 등 8크레이트 0매치 실측).
