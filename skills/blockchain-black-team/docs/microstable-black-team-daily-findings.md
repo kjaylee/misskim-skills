@@ -3922,3 +3922,26 @@ Matrix: 42 → **44 vectors**. Incidents timeline updated.
 **신규 CRITICAL/HIGH: 0** — 금일 판정 전량 기존 캐리(A6 CRITICAL day 116 · A10/HERMES-H1/B83 HIGH · B45/☐182/☐205/☐206 부분방어). 신규 렌즈 4건이 새 미아를 만들지 않음(⚠️ 1건 = HERMES-H1 수렴).
 
 **블루팀 지시(캐리 재게시 — 변화 없음)**: ① **A6**: Redeem 측 `mstb_mint` 선언에 `mint::authority = protocol_state` 핀 추가(또는 민트 권한의 다중서명/PDA 전환) — `lib.rs:2395-2396` ② **HERMES-H1/A200(☐300)**: `HermesPostedUpdate`에 `posted_price_account: Pubkey` 필드 추가 + 게시·등록 경로에서 동일성 검증 ③ **B83**: quinn-proto 0.11.13 → 패치판 상향 ④ **B45**: 최종 배포에서 upgrade authority `None`(immutable) 전환 — multisig allowlist 유지 시 keeper 시작 게이트 의존을 배포 문서에 명시.
+
+## 2026-12-06 — 일일 점검 (A6 day 120 — 코드 120일째 불변 · 12-03/04/05 3일 미실행 백필 통합 · PART A 배치 139d43f 연동)
+
+**상태**: HEAD `23c0163`(2026-09-13) · dirty 40(무관 변경 스킵) · `lib.rs` 161,059B · mtime 2026-02-28 — **코드 불변 → 전 캐리 승계 + 신규 벡터(A204/A205) 렌즈 실측 대입**.
+
+| 항목 / 렌즈 | 판정 | 근거(직접 실측, 오늘 재판독) |
+|---|---|---|
+| **A6 민트 권한 비대칭** | ❌ CRITICAL (day 120) | `:2320` `#[account(mut, mint::authority = protocol_state)]` 핀 존재(Deposit) vs `:2395` `#[account(mut)]` **핀 부재**(Redeem) — 캐리(블루팀 지시 ① 재게시) |
+| **A10 burn CPI authority=user** | ⚠️ HIGH 유지 | `:1360-1370` `token::burn(from: user_mstb_ata, authority: user)` 재판독 — LP 싱크 경로 부재(12-02 EOS 렌즈 판정 승계) |
+| **HERMES-H1 가격 계정 무결성** | ⚠️ HIGH 유지 | `keeper/src/hermes.rs` `pub struct HermesPostedUpdate { symbol, collateral_index, price, confidence, publish_time, observed_slot, signature }` — **`posted_price_account: Pubkey` 필드 부재** 재확인(게시·등록 경로 동일성 검증 없음) |
+| **A204 렌즈 (☐309) — 위임-파괴 상태 복제** | ✅ NOT ACTIVE(구조적) | lib.rs 전수: `close_account|CloseAccount` **0** · lamport-refund 경로 **0** · `deleg*` 위임 구조 **0**. `claim_stake:636-668` — 지급 = `record.stake`(`:649`) + 에스크로 lamports **실측**(`:654-661`, checked 산술·`EscrowInsufficientBalance` 게이트) + `record.stake = 0` 원장 정리가 **같은 인스트럭션 내 원자적**(`:665`) — 원장-런타임 경합 평면 자체 부재 |
+| **A205 렌즈 (☐310) — 임의-호출+셀프-오더** | ✅ NOT ACTIVE(구조적) | raw `invoke` 실사이트 2개뿐 — `:446` `system_instruction::transfer(agent→agent_escrow)`(System 고정) · `:3002` rent 충전 transfer(고정) — **타깃 프로그램 전부 정적**; `delegate`/`SetAuthority` **0**; `invoke_signed` **0**(PDA-서명 셀프-오더 평면 부재); keeper 외부 호출 = 고정 엔드포인트(binance·coingecko·hermes.pyth.network·devnet RPC — 실측 URL 8) |
+| **A2 렌즈 (PeakDeFi 순간-잔액 지급)** | ✅ 방어됨 | 지급이 스냅샷 풀이 아니라 **물리 lamports 실측**에 상한 결속(`:654-657` 초과 지급 불가) — 순간 예치로 부풀릴 수 있는 평면 없음 |
+| **D34 wasmtime 24어드바이저리(12-04)** | ✅ NOT ACTIVE(LATENT 승계) | `solana/Cargo.lock` wasmtime/wasi-http **0매치** 실측 — 임베디드 Wasm 평면 부재 |
+| **B83 quinn-proto · ☐182 rustls · ☐206 openssl** | ⚠️ HIGH/부분방어 유지 | 락 핀 실측: quinn-proto **0.11.13**(upstream **0.11.19** — 6마이너 지연, 오늘 crates.io 실측) · openssl **0.10.75**(vs 0.10.82) · rustls **0.21.12**(vs 0.23.48 메이저 지연) · tokio 1.49.0 |
+| **B45 업그레이드 권한** | ⚠️ 부분방어 유지 | 최종 배포 `upgrade authority = None` 전환 미이행(캐리) |
+| **대시보드 CSP (docs/index.html)** | ✅ 방어 유지 | `script-src 'self'` · 인라인 `<script>` 0 실측 · connect-src RPC 허용목록 |
+
+**신규 CRITICAL/HIGH: 0** — 금일 판정 전량 기존 캐리(A6 CRITICAL day 120 · A10/HERMES-H1/B83 HIGH · B45/☐182/☐205/☐206 부분방어). 신규 named 2개(A204·A205)와 강화 3개(D34·A3·A2) 렌즈가 새 미아를 만들지 않음(전부 구조적 NOT ACTIVE — 코드 직독 증거 위 표).
+
+**블루팀 지시(캐리 재게시 — 변화 없음)**: ① **A6**: Redeem 측 `mstb_mint` 선언(`lib.rs:2395`)에 `mint::authority = protocol_state` 핀 추가(또는 민트 권한의 다중서명/PDA 전환) ② **HERMES-H1/A200(☐300)**: `HermesPostedUpdate`에 `posted_price_account: Pubkey` 필드 추가 + 게시·등록 경로 동일성 검증 ③ **B83**: quinn-proto 0.11.13 → 0.11.19 상향(openssl 0.10.82·rustls 0.23.x 동반 검토) ④ **B45**: 최종 배포에서 upgrade authority `None`(immutable) 전환 — multisig allowlist 유지 시 keeper 시작 게이트 의존을 배포 문서에 명시.
+
+- Source: `microstable/solana/programs/microstable/src/lib.rs`(2320·2321·2395·2396·1360-1370·636-668·446·3002 직판독) · `microstable/solana/keeper/src/hermes.rs`(구조체 직판독) · `microstable/solana/keeper/src/**`(URL 8·parse 게이트 실측) · `microstable/solana/Cargo.lock`(핀 4 실측) · `microstable/docs/index.html`(CSP 실측) · crates.io API(quinn-proto 0.11.19·openssl 0.10.82·rustls 0.23.48 — UA 헤더 재시도 실측) · PART A: misskim-skills `139d43f`(A204·A205·D34 강화).
