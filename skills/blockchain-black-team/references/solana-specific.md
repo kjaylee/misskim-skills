@@ -3452,3 +3452,23 @@ Solana의 업그레이드 가능 프로그램은 **programdata 계정**에 바�
 **전역 체크리스트 2항목 신규**:
 - **309. ☐ (A204 렌즈)** 보상 위임·파생 계정 close 경로 — lamport 환급(계정 소멸·밸런스 반환)이 프로그램 하위 원장(위임·누적 크레딧) 갱신보다 먼저 확정되는가? 폐쇄 직후 재오픈(CPI rent-환급 우회)에서 원장 사본이 이중 청구로 살아나는가? 단일 트랜잭션 내 close→재생성→claim 반복의 상한이 있는가?
 - **310. ☐ (A205 렌즈)** 사용자 제어 파라미터가 CPI 타깃·계정 집합을 고를 수 있는가(임의 타깇 호출)? 프로그램 PDA 서명(= 호출자=서명자 합법 경로)이 자산-보유 계정의 상시 위임·세션 승인과 결합해 임의 수신 프로그램에서 체결을 통과할 수 있는가? 타깃이 정적 assert(Anchor 타입·Program ID)로 고정되어 있는가?
+
+## Result-계약 패닉 — 공용 API가 Err를 약속하며 panic을 내면, 가드는 호출자의 기억 속에만 산다 (A206, Anchor #5392 ← 이슈 #5391, open · created 2026-12-05T07:05:10Z · 출시 0(최신 태그 v0.32.3 = 11-03) · 레드 2026-12-06)
+**Mechanism**: `#[account(zero_copy)]` 생성 `try_deserialize_unchecked` — Result 시그니처에 패닉 표면 2개(`&buf[disc.len()..]` 슬라이스 + `pod_read_unaligned` assert). Anchor가 실어 나르는 호출 지점은 전부 길이 선검사(불변식의 **호출자 외주**) — 제3자 직접 호출자는 가드 없이 상속. 수정 = 침전지 내 `.get()?` + `try_pod_read_unaligned` + 경계값 5개(0·disc-1·disc·len-1·len+1) 회귀 테스트, 단 **판별자 무시는 테스트된 기능으로 명시**(`skips_custom_discriminator`) — 수정 후 계약 = 길이 검증·판별자 무검. A192(진입점 누락)의 역위상: 가드가 진입점 전부에 있으나 공용 침전지에 없다.
+**Microstable risk**: **NOT ACTIVE(구조적)** — `try_deserialize_unchecked|try_from_unchecked|zero_copy|AccountLoader|pod_read|bytemuck|new_unchecked` 프로그램·keeper 전건 0매치 · keeper 비-테스트 unwrap/expect: 코어 6파일 0 + `config.rs:872`(사전검사 수반) + `utils.rs` 10(뮤텍스 포이즌).
+**Sources**: https://patch-diff.githubusercontent.com/raw/coral-xyz/anchor/pull/5392.diff · https://api.github.com/repos/coral-xyz/anchor/issues/5391
+
+## 센티널 충돌 — 미파싱 타깃이 와일드카드 모드로 흡수되면, 오타 하나가 파괴 조치의 범위를 '전부'로 확장한다 (A207, agave #17301 + #17260(제2인스턴스), open · created 2026-12-05T11:07:39Z / 12-02T16:26:27Z(창 내 갱신 12-04T23:00Z) · 레드 2026-12-06)
+**Mechanism**: `solana program close <addr>`의 비-엄격 파서 `pubkey_of` 실패 → None — 이 None은 `if matches.is_present("buffers") { None }`의 **합법 와일드카드 모드**와 충돌 → '하나 닫기'가 '권한 일치 버퍼 전부 닫기'로 조용히 확장. 수정 = `.validator(is_valid_pubkey)` + `pubkey_of_signer(...)?` 전파. 제2인스턴스 #17260: accounts-db `load()`의 NotFound/FilteredOut(0-lamport)/Loaded 3상태가 Option의 None으로 접힘 → 3-값 `AccountLoadResult`로 분리. 불변식: **구별되는 상태는 센티널 하나에 접히지 않는다**(에러 상태는 기존 '모두/기본' 센티널과 절대 공유되지 않는다).
+**Microstable risk**: **NOT ACTIVE(실측 닫힘)** — 유일 `close = claimant`(lib.rs:2515)은 Signer에 정적 바인딩 · keeper pubkey 파싱 6지점 전건 fail-loud `with_context(...)?`(config.rs:287/292/806 · utils.rs:1025/2084) · `Option<Pubkey>` 0매치. LATENT: 문자열 타깃 → 폴백 세트 확장 관리 도구 도입 시.
+**Sources**: https://patch-diff.githubusercontent.com/raw/anza-xyz/agave/pull/17301.diff · https://api.github.com/repos/anza-xyz/agave/pulls/17260
+
+## 오류 경로의 인증된 요청 에코 — 자격증명이 오류 텍스트로 복사되면, 장애 보고서가 키 유출 채널이 된다 (A208, agave #17303, open · created 2026-12-05T11:33:59Z · 출시 0(최신 v4.5.0-rc.1 = 11-27) · 레드 2026-12-06)
+**Mechanism**: `#[error(transparent)] Reqwest(#[from] reqwest::Error)` — reqwest Display가 요청 URL 전체를 포함하므로 경로/쿼리/userinfo의 제공자 API 키가 오류 Display/Debug로 로그·티켓에 복사. 수정 = `#[from]` 제거 + custom `From`의 `url_mut()` 세척(스킴·호스트·포트 보존) + Display·Debug 양측 비밀-부재 단언 테스트 2. Keeper 실측: 비-테스트 `error = %err` **38지점**(RPC 경로 6+: agent_loop.rs:139/150/191/255/279/366) — 운영자 공급 `rpc_url`(config.rs:118)이 키-내장 URL이면 전송 실패마다 로그 에코. 수정 미머지 + keeper/Cargo.lock 부재로 핀 불가.
+**Microstable risk**: **PARTIAL-LATENT** — 채널(38 Display 사이트) 실재, 비밀(키-내장 URL)은 운영자 구성 조건부. 완화: 오류 로깅 전 URL 스킴·호스트만 남기는 래퍼 또는 키가 URL 밖(헤더)인 엔드포인트 사용.
+**Sources**: https://patch-diff.githubusercontent.com/raw/anza-xyz/agave/pull/17303.diff
+
+## Solana-Specific Defense Checklist Update
+311. ☐ **Result 시그니처 공용 API의 패닉 경로 대조 (A206 ← Anchor #5392/#5391)**: (a) 라이브러리/모듈의 Result 반환 `pub fn` 중 본문에 `unwrap/expect/직접 슬라이싱`이 있는 것을 분리 열거하고 (b) 각 패닉 지점의 **가드가 침전지 안**에 있는지 호출자 열거로 확인 — 가드가 호출자에만 있으면(A192 역위상) 문서화된 의무로 명시하며 경계값(0·disc-1·disc·len-1·len+1) 직접 호출 테스트를 추가하라. Anchor 커스텀 역직렬화 도입 시 `try_deserialize_unchecked` 직접 호출 금지 + 판별자 무검(수정 후에도) 상기.
+312. ☐ **파괴 조치의 타깃-파싱 실패가 센티널 폴백인지 대조 (A207 ← agave #17301/#17260)**: (a) close/sweep/burn/revoke/transfer 계열 CLI·스크립트·엔드포인트에서 타깃 인자 파싱 실패 경로를 추적 — 실패가 `Option::None`·빈 값으로 흡수되고 그 값이 "all/기본/전체" 모드와 공유되면 즉시 early-return(err)로 분리하라 (b) 열거 불가능 입력(파일 경로·base58 오타)을 무효 타깃 테스트 케이스로 포함 (c) API가 NotFound/FilteredOut/Loaded를 구분하지 않으면 enum 분리를 요구하라.
+313. ☐ **오류 텍스트의 자격증명 에코 점검 (A208 ← agave #17303)**: (a) 모든 `error = %err`/`{:?}` 로깅·에러 보고 지점에서 err 체인에 URL·헤더·토큰을 문자열화하는 타입(reqwest::Error 등)이 있는지 대조 (b) RPC 엔드포인트 자격증명은 URL(경로/쿼리/userinfo)이 아닌 **별도 헤더/환경 변수**에 두는 운영 규칙 채택 (c) agave #17303 병합·출시 후 solana-client 업그레이드 창을 확보하고 그 전까지 keeper 로그의 열람 범위(집계·티켓 공유)를 키 신뢰 도메인에 한정하라.
