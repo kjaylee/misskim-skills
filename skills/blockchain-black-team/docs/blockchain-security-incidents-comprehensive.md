@@ -1425,3 +1425,15 @@
 
 ### Electrum-LTC — legacy client signature-verification flaw actively exploited (client-plane)
 - Litecoin Foundation PSA: high-risk signature-verification flaw in older Electrum-LTC clients actively exploited with malicious servers + RBF; real (undisclosed) LTC losses. Update required. Vector: client-plane (purple ☐293). [rektradar 12-02](https://rektradar.xyz/web3-daily-exploits-02-dec-2026-unlock-19k-gov-electrum-ltc-rbf/)
+
+
+## 2026-12-06 (black timeline)
+
+### Dory (Arbitrum) — reward-distributor authority: 1,000,000 unbacked DORY minted (96.8% of loss) + 33,493 swept from 2,251 wallets
+- 10:35Z sweep start; 11:36Z mint (block 354,043,896, 1,000,000 DORY of 1,033,493 total supply — per Blockaid real-time alerts). Compromised distributor authority opened two loss faces at once: **unbacked issuance (96.8% of domination loss)** and wallet sweep (33,493 DORY, 2,251 addresses, 114 tx — 3.2%, mechanism undisclosed, RCA pending → WATCH). Flow: 0x6903…d4 → 0x8561…06 → Tornado 2.5 ETH. Vector: **B15** reinforcement — dual-authority context (mint + sweep in one key); mint face converges on the A6-family unbacked-issuance axis (POTS 11-30 was ineffective-infinite, Dory is circulating unbacked supply).
+
+### Hegic (Arbitrum) — admin EOA → grantRole self-replication → ~$1.88M (1.58M USDC.e + 300K USDC)
+- Compromised admin EOA (unchanged since 2022 launch — 4y+ key longevity) replicated DEFAULT_ADMIN_ROLE to an attacker-deployed contract via grantRole(); onlyRole gates (setBenchmark/replenish/withdraw/payOut) all passed; ATM-style withdrawals reconstructed at $1.6M/1h (Dune). **Key rotation ≠ cure — role copies persist; the remediation unit is the role, not the key** (revoke/renounce + reissue). Vector: **B125** reinforcement (authority self-replication primitive; PT-ARCH-1129-01 identity-only-gate empirical coordinate).
+
+### Hydration — root-cause re-attribution (solution-team confirmation, published 12-06 17:03Z; GHSA-2w4h-mjq7-6gw7)
+- Not stolen signer keys: **Frontier (Substrate↔EVM) `EnsureAddressTruncated` flaw** — ed25519 verification accepting small-order public keys (valid signatures without seed) + first-20-byte address truncation + no zero-address rule → an ed25519 keypair whose first 20 bytes are all zero forged `address(0)`, passing onlyOwner of a **renounced** contract + Ownable2Step takeover → $115M unauthorized transfer. Security researcher reconstructed hundreds of signatures offline in a 2.5h trace. polkadot-evm/frontier archived 12-03 (same day as the advisory). Vector: **A129+ed25519** family reinforcement — sentinel-address forgery via plane-boundary truncation (12-06 A3 "cross-chain price-message" axis corrected: that was the payload, root axis = address-plane confusion).
