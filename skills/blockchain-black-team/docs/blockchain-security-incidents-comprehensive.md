@@ -1437,3 +1437,10 @@
 
 ### Hydration — root-cause re-attribution (solution-team confirmation, published 12-06 17:03Z; GHSA-2w4h-mjq7-6gw7)
 - Not stolen signer keys: **Frontier (Substrate↔EVM) `EnsureAddressTruncated` flaw** — ed25519 verification accepting small-order public keys (valid signatures without seed) + first-20-byte address truncation + no zero-address rule → an ed25519 keypair whose first 20 bytes are all zero forged `address(0)`, passing onlyOwner of a **renounced** contract + Ownable2Step takeover → $115M unauthorized transfer. Security researcher reconstructed hundreds of signatures offline in a 2.5h trace. polkadot-evm/frontier archived 12-03 (same day as the advisory). Vector: **A129+ed25519** family reinforcement — sentinel-address forgery via plane-boundary truncation (12-06 A3 "cross-chain price-message" axis corrected: that was the payload, root axis = address-plane confusion).
+
+
+### Superfluid (Optimism, 2026-12-07 공개 — 사건 전개 11-20~12-04, ~$950K — A210 named)
+GitHub 이슈 소셜 엔지니어링으로 악성 Super App 팩토리 **등록 승인**(11-20 — 합법적 승인 절차 자체가 공격면) → 콜백 특권(플로우/스트림 훅) → 콜백 창 내 잔액 보존 미검증으로 9개 Super Token 리저브 드레인(11.79M OP ≈ $862K + 무담보 풀 매도 $25K · 첫 도난 11-26 · 추가 12-03~04 · 등록 권한 철회 12-04 = 승인→철회 14일 노출) → 477 ETH Tornado · 일부 BTC 환전. 프로토콜 패치 발표 = "balance check during callbacks". Vector: **A210 신규 named**(승인-평면 등록 직통 / 콜백-창 보존 결함) — WATCH: 콜백 불변식 상세 RCA 대기. Sources: BlockBeats 12-07T10:44:25Z · KuCoin/ME News 12-07T11:06:02Z.
+
+### MSTFinance (BNB Chain, 2026-12-07, Blockaid 추정 ~$2.6M · 온체인 실측 순유출 1.37M BSC-USD + 686M MST — A2+A10족 강화)
+플래시론 → `subscribe` 흐름 트리거 → PancakeSwap MST/USDT 풀에서 MST 인출·**리저브 리셋** → 왜곡된 풀 스왑 → 추가 2 tx 잔여 인출(풀 잔여 ~4,176). 익스플로잇 2일 전 MS→MST 업그레이드 공지(12-05 — 맥락). Vector: **A2+A10 패밀리 강화**(신규 하위 3: 사용자 유발 AMM 리저브 조작 권한 경로 · 플래시론=특권 흐름 트리거 · 리셋 후 왜곡 풀 스왑) — WATCH(RCA 대기). Sources: The Defiant 12-07T14:47:09Z · crypto.news 12-07T16:24:43Z(Blockaid 인용 + 온체인 전송 리뷰).

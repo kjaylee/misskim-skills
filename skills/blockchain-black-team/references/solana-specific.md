@@ -3501,3 +3501,12 @@ Solana의 업그레이드 가능 프로그램은 **programdata 계정**에 바�
 
 ## Solana-Specific Defense Checklist Update
 320. ☐ **무효-대-부재 옵션-접힘 감사 (A209 ← agave #17114)**: (a) 운영자 입력(CLI 인자·env·설정 파일)을 `Option`으로 반환하는 모든 리졸버에서 **무효 값=Err, 부재=Ok(None)**이 타입으로 분리되는가(`Result<Option, E>` — keeper `read_upgrade_authority`를 양성 대조군으로) (b) 접힌 인자가 실행 계층에서 `zip`/폴백/기본 경로로 이어져 **에러 없이 다른 합법 명령 형태로 강등**되는 경로가 있는가 — 자동화 지급 스크립트의 `--derived-address-*`·`--with-*`류 인자 전수 점검 (c) 파생주소가 통제 수단(에스크로·번 주소·록업)이라면 파생 실패가 **조용히 베이스 주소 지급으로 우회**되지 않는가(실패 전파 `?` 또는 사전 `.validator()` 검증).
+
+
+## Solana-Specific Defense Checklist Update — 2026-12-08 blackteam batch
+
+**Superfluid A210 렌즈 — Microstable 구조 좌표**: Solana/Anchor에는 EVM형 콜백(훅) 평면이 없고, 등록 평면은 `register_agent :434-457`의 스테이크-에스크로 **셀프 등록**(`validate_registration_stake` + system transfer agent→escrow, 운영자 승인 서명자 부재) — 승인-평면 직통 축은 구조적으로 비활성. 보존 창은 `assert_invariants`(:1222) 장부↔볼트 대조로 수렴(A6/A10 캐리 locus와 동일). serde_json 0649/0650의 "값-내용 재파싱 축"은 keeper의 typed 역직렬화(hermes.rs:465 `HermesLatestResponseWire`)에서 경로 미사용 — 단 원격 응답의 **Value-선행 파싱 리팩터링**은 0650(스택 오버플로 DoS)을 즉시 활성화하므로 파싱 타깃 타입이 변경 감시 대상. Anchor #5392(zero-copy 길이 패닉→Err)는 zero_copy 0매치 프로그램에 구조적 비활성 — 수정 미출시(v0.32.3=2026-11-03) 상태이므로 **Anchor 버전 상향 시 changelog 확인 항목**으로만 유지.
+
+323. ☐ **승인-평면 등록 감사(A210/Superfluid)**: 프로토콜의 신뢰 루트 발급(팩토리·앱·프로버·에이전트 등록) 중 **인간 승인만으로 특권이 발급되는 경로**가 있는가 — 있다면 (a) 승인 요청 출처 검증(GitHub 이슈·이메일 등 아웃밴드 채널 요청의 신원 확인) (b) 등록 컴포넌트가 받는 **콜백/훅 특권의 권한 상한**(등록만으로 잔액 이동 가능한가 — 콜백 창 내 **잔액·상태 보존 검증** 존재 여부) (c) 등록 철회 절차의 시간 상한(Superfluid: 승인 11-20→철회 12-04 = **14일 노출** — 철회 SLA)
+324. ☐ **JSON 파싱 의존성 버전-경로 이중 감사(serde_json 0649/0650)**: 신뢰 불가 JSON(원격 응답·외부 피드)을 파싱하는 크레이트가 RawValue/Value 특수 경로 어드바이저리 영역 버전(serde_json <1.0.157)에 있는가 — (a) 양 록 버전 실측(Microstable: **1.0.149 → LATENT 노출**) (b) 콜사이트 전수가 typed(`from_str::<T>`)인가 — `Value`/`RawValue`/Map-경유 파싱 0매치 grep 실증 (c) 원격 입력 사이트(hermes.rs:465)는 Value-선행 리팩터링 시 즉시 활성화됨을 변경 감시에 등록 (d) 패치: `cargo update -p serde_json` ≥1.0.157
+325. ☐ **사용자 유발 AMM 리저브 조작 경로 감사(A2족/MSTFinance)**: 사용자 도달 가능한 프로토콜 흐름(deposit·redeem·구독·청구)이 **외부 AMM 풀의 잔고·리저브를 당기고 리셋(reset/sync/skim)**하는 권한 연산을 소유하는가 — 소유 시 (a) 운영자 전용·다중서명 분리 (b) 리셋 후 동일 tx 내 스왑 금지 또는 지연 (c) 리저브 리셋 이벤트 감사 트립와이어(Microstable 프로그램: pool/swap/jupiter 0매치 — keeper 리밸런스만 존재, `max_rebalance_slippage_bps` 가드·운영자 트리거)
