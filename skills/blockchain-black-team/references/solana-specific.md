@@ -3510,3 +3510,12 @@ Solana의 업그레이드 가능 프로그램은 **programdata 계정**에 바�
 323. ☐ **승인-평면 등록 감사(A210/Superfluid)**: 프로토콜의 신뢰 루트 발급(팩토리·앱·프로버·에이전트 등록) 중 **인간 승인만으로 특권이 발급되는 경로**가 있는가 — 있다면 (a) 승인 요청 출처 검증(GitHub 이슈·이메일 등 아웃밴드 채널 요청의 신원 확인) (b) 등록 컴포넌트가 받는 **콜백/훅 특권의 권한 상한**(등록만으로 잔액 이동 가능한가 — 콜백 창 내 **잔액·상태 보존 검증** 존재 여부) (c) 등록 철회 절차의 시간 상한(Superfluid: 승인 11-20→철회 12-04 = **14일 노출** — 철회 SLA)
 324. ☐ **JSON 파싱 의존성 버전-경로 이중 감사(serde_json 0649/0650)**: 신뢰 불가 JSON(원격 응답·외부 피드)을 파싱하는 크레이트가 RawValue/Value 특수 경로 어드바이저리 영역 버전(serde_json <1.0.157)에 있는가 — (a) 양 록 버전 실측(Microstable: **1.0.149 → LATENT 노출**) (b) 콜사이트 전수가 typed(`from_str::<T>`)인가 — `Value`/`RawValue`/Map-경유 파싱 0매치 grep 실증 (c) 원격 입력 사이트(hermes.rs:465)는 Value-선행 리팩터링 시 즉시 활성화됨을 변경 감시에 등록 (d) 패치: `cargo update -p serde_json` ≥1.0.157
 325. ☐ **사용자 유발 AMM 리저브 조작 경로 감사(A2족/MSTFinance)**: 사용자 도달 가능한 프로토콜 흐름(deposit·redeem·구독·청구)이 **외부 AMM 풀의 잔고·리저브를 당기고 리셋(reset/sync/skim)**하는 권한 연산을 소유하는가 — 소유 시 (a) 운영자 전용·다중서명 분리 (b) 리셋 후 동일 tx 내 스왑 금지 또는 지연 (c) 리저브 리셋 이벤트 감사 트립와이어(Microstable 프로그램: pool/swap/jupiter 0매치 — keeper 리밸런스만 존재, `max_rebalance_slippage_bps` 가드·운영자 트리거)
+
+### 2026-12-08 — 표현-손실 수량 강등(A211)의 Solana 평면 투영 + 게이트 1(☐326)
+
+**A211(agave #15858 — solana-clap-v3-utils `Amount::to_raw_amount` 절단 캐스트)**: Solana CLI 도구체계의 수량 파싱 표준 경로(clap-v3-utils → spl-token CLI·single-pool CLI)가 십진 문자열 → f64 → `as u64` 절단을 수행 — "8.50228288" → 8_502_282_879(1 lamport 미달). **Solana 평면 확장**: (a) 온체인 u64 lamports/원시량 도메인은 무관 — 손실은 클라이언트·운영 파싱 평면에서 발생 (b) Anchor U128/i128 직렬화 경계와 만나는 지점(값→u128 캐스트)에서도 동일 축 적용 (c) keeper 가격·수량 산출 경로의 모든 `f64 … as u64`는 round+범위가드 없이는 A211 인스턴스 — **트리 양성 대조군**: `scale_to_6dp`(keeper/src/price_feed.rs:189-200) = `.round()` + u64::MAX 가드 + 비유한 fail-closed(**#15858 수정형태 선구 구현**) · aig.rs:131 `.round()` · rebalance.rs:715-717 `.round()`.
+**레드 큐 인계 처리(A74족 — RustSec 0658 compress-tools)**: 이름-검사 평면(`..` 문자열 검사) vs 심볼릭-해결 평면(링크 추적)의 이중면 — Solana 확장: CI/CD 아티팩트·keeper 업그레이드 번들이 tar/zip 해제를 수행하는 모든 경로에서 '이름이 합법'과 '해결이 무해'는 별개(A74 tar-rs 0067 계보에 zip/libarchive 인스턴스 및 평면-분리 계보 추가).
+
+## Solana-Specific Defense Checklist Update — 2026-12-08 redteam batch
+
+326. ☐ **수량 파싱 표현-손실 강등(A211)**: keeper·운영 스크립트·CLI에 십진 수량 입력(f64 경유)이 도입되는가 — (a) 모든 f64→정수 캐스트에 `.round()`+범위 가드+비유한 fail-closed(`scale_to_6dp` 패턴) 강제 (b) 10^6회 규모 파이프라인(에어드랍·배당·수수료)의 선언-실행 원장 대조(drift 트립와이어) (c) 15-16 유효숫자 초과 수량의 f64 경로 거부(십진-정확 파서 채택) — Microstable 현재: 수량 파싱 f64 표면 0·온체인 u64 raw 도메인·캐스트 86지점 전수 판독 완료(RT-2026-0325-03 폐쇄)
