@@ -3969,3 +3969,33 @@ Matrix: 42 → **44 vectors**. Incidents timeline updated.
 **블루팀 지시(캐리 재게시 — 변화 없음 + 신규 2)**: ① **A6**: Redeem 측 `mstb_mint` 선언(`lib.rs:2395`)에 `mint::authority = protocol_state` 핀 추가(또는 민트 권한의 다중서명/PDA 전환) ② **HERMES-H1/A200(☐300)**: `HermesPostedUpdate`에 `posted_price_account: Pubkey` 필드 추가 + 게시·등록 경로 동일성 검증 ③ **B83**: quinn-proto 0.11.13 → 0.11.19 상향(openssl 0.10.82·rustls 0.23.x 동반 검토) + **keeper/Cargo.lock 커밋(부재 day 28 — 핀 재현성 확보)** ④ **B45**: 최종 배포에서 upgrade authority `None`(immutable) 전환 — multisig allowlist 유지 시 keeper 시작 게이트 의존을 배포 문서에 명시. **신규**: ⑤ **A4 연계(LOW)**: `slash_agent`의 `let _ = reason;`(:631) + emit! 0 — 슬래시 근거·사유의 온체인 이벤트 누락(권한 남용의 사후 증거 평면 — Hegic 렌즈 관측에서 재지적) ⑥ **☐319 연계(LOW·WATCH)**: solana/Cargo.lock curve25519-dalek 3.2.0+4.1.3 이중 버전 — Wormhole VAA 검증 경로의 verify_strict 사용 여부 미실증(관측 제한 해소 시 재판정).
 
 - Source: `microstable/solana/programs/microstable/src/lib.rs`(:61-65·:434·:446·:631·:772·:794·:1040·:1182·:1186·:1360-1370·:186/:337/:1924/:2047·:1895-1933·:2320·:2395·:3002·:3099·:3108·:3155·:3505·:4248-4252·:4585-4591 직판독) · `microstable/solana/keeper/src/hermes.rs`(:16·:62-69·:190-209 VAA 파이프라인) · `microstable/solana/keeper/src/utils.rs`(게이트 함수 3 실재) · `microstable/solana/keeper/src/` 33파일 grep 전수(grantRole 계열 0 · delegate 계열 0 · ed25519/dalek 수동 검증 0) · `microstable/solana/Cargo.lock`·`microstable/Cargo.lock`(핀·dalek 이중 버전 실측) · `microstable/docs/index.html`(CSP·DOM 싱크 실측) · crates.io API(quinn-proto 0.11.19·openssl 0.10.82·rustls 0.23.48) · PART A: GHSA-2w4h-mjq7-6gw7 · Blockaid(Dory 12-06T10:35Z/11:36Z) · PeckShield ALERT 12-06T16:18Z·Dune(Hegic) · cybersixt 재귀속 보도 12-06T17:03Z(Hydration).
+
+
+## 2026-12-08 — 일일 점검 (A6 day 122 · HEAD 23c0163 · lib.rs 161,059B mtime 2026-02-28 13:21:13 동결)
+
+PART A 맥락: 창 2026-12-06T18:00Z→2026-12-07T18:00Z, 신규 named 1(**A210 Superfluid** — 승인-평면 등록 직통/콜백-창 보존 결함) + A2+A10족 강화 1(MSTFinance — 구독 흐름 AMM 리저브 리셋) + **serde_json 양 록 LATENT 노출(1.0.149)** + Anchor #5392(A126/A206족 수정, 미출시). black 248→249.
+
+### PART B — 전수 대입 (live code, day 122 — 12-08 03:0x KST)
+
+| 벡터/렌즈 | 판정 | 근거 (live code) |
+|---|---|---|
+| **A6 (mstb_mint bare mut)** | ❌ **CRITICAL 122일차** | lib.rs:2320 `#[account(mut, mint::authority = protocol_state)]` 핀 vs :2395 bare `#[account(mut)]` 비대칭 — 금일 라인 재열람(lines[n-1] 오프-바이-원 교정 — 출력 문맥과 판정 일치 확인). HEAD 23c0163 · dirty 40 · bytes/mtime 불변 |
+| **A10 (burn CPI)** | ⚠️ HIGH 캐리 | :1352-1357 `get_associated_token_address(user, mstb_mint.key())` 전달 민트 기준 ATA 유도 + :1360-1368 `token::burn authority: user` — 재실측 |
+| **HERMES-H1** | ⚠️ HIGH 캐리 | keeper hermes.rs:61-69 `HermesPostedUpdate` 7필드(symbol·collateral_index·price·confidence·publish_time·observed_slot·signature) — `posted_price_account` 부재 재확인 |
+| **A210 신규 (승인-평면 등록+콜백 보존)** | ✅ NOT ACTIVE(구조적 — A6/A10 수렴) | `register_agent :434-457` = `validate_registration_stake` + system transfer(agent→agent_escrow) **셀프 등록 — 운영자 승인 서명자 없음**(승인-평면 부재) · grantRole/grant_role/Registry/callback/hook **0매치** · 보존 창 = 기존 `assert_invariants` locus → A6/A10과 동일 평면 수렴 |
+| **A2족 신규 (사용자 유발 AMM 리저브 리셋)** | ✅ NOT ACTIVE(구조적) | lib.rs pool/swap/jupiter **0매치**(sync 1=`:3416` fee alias 주석 · reserves 1=`:4374` 테스트명) — 온체인 AMM 평면 부재 · keeper 리밸런스 스왑은 `max_rebalance_slippage_bps` 가드(rebalance.rs:259·:473)+운영자 트리거 |
+| **serde_json 0649/0650 (신규)** | ⚠️ **LATENT — LOW/MEDIUM** | 양 록 **1.0.149** ∈ 영향 [1.0.131, 1.0.157). 콜사이트 전수: keeper 6파일 전부 **typed** `from_str::<T>`/`from_slice::<T>`(hermes.rs:465 원격→`HermesLatestResponseWire` · config.rs:182 · rebalance.rs:1208 · optimizer.rs:850 · utils.rs:459 · watchdog.rs 출력 전용 `json!`) — **RawValue 0 · 제네릭 Value 파싱 0** → 문서화 트리거 경로 미사용. 활성화 조건: ①Value-선행 파싱 리팩터링(0650이 hermes.rs:465 원격 사이트 즉시 활성화) ②Map 경유 RawValue 도입(0649) |
+| **A126/A206 (Anchor #5392 zero-copy 길이 패닉)** | ✅ NOT ACTIVE(구조적) | lib.rs zero_copy/bytemuck/try_deserialize **0매치** — zero-copy 계정 전무(어카운트 속성 전수: mut·seeds·bump·init·payer·space·address·mint::authority만) |
+| **B45/업그레이드 게이트** | ⚠️ 부분방어 캐리 | utils.rs:896-931 `verify_upgrade_authority_immutable` + :1003-1031 `enforce_upgrade_authority_pinning`(EXPECTED=none|pubkey 하드페일) 배선 = main.rs:169-173 + 보조 RPC :177-179 재확인 — 잔여 갭 2(기동 1회·신원만 = PT-ARCH-1129-01) |
+| **☐278 슬래시 평면** | ⚠️ 캐리 재실측 | :631 `let _ = reason;` 사유 폐기 · 슬래시를 관측된 실패에 묶는 require 0 · deregister :474-489 `≠ Deregistered`만 → Slashed→Deregistered 전이 가능(자금 잠김 아님 — 11-27 결론 유지) |
+| **회전 평면 (A98족)** | ✅ 방어 유지 | rotate_keeper_set :1895-1929 — 2-of-3 쿼럼(require_keeper_quorum)·validate_keeper_set·KEEPER_ROTATION_DELAY_SLOTS 타임락 2단계 재확인 |
+| **B83/☐182/☐205/☐206 록 핀** | ⚠️ 캐리(드리프트 실측) | quinn-proto 0.11.13(upstream 0.11.19) · rustls 0.21.12+0.23.36(0.23.48) · tokio 1.49.0(1.54.1) · openssl 0.10.75(0.10.82) · anchor-lang 0.31.1(**1.2.2 — 1.x 라인 상재**) |
+
+**신규 CRITICAL/HIGH 0**(A6 CRITICAL day 122 캐리 · A10/HERMES-H1/B83 HIGH 캐리). **블루팀 지시(유효 122일 + 금일 신규 1항)**:
+① A6 1-라인 핀: `:2395`에 `mint::authority = protocol_state` 대칭 핀 + `user_mstb_ata.mint == mstb_mint.key()` 검사 + `ProtocolState.mstb_mint: Pubkey` 영구 필드(기존 3중 수정안 재발행)
+② keeper `HermesPostedUpdate`에 `posted_price_account` 필드 추가(HERMES-H1 — VAA 데이터 평면·계정 평면 결속)
+③ **신규**: 양 매니페스트 `cargo update -p serde_json` → **≥1.0.157**(양 록 1.0.149 실측 — RUSTSEC-2026-0649/0650 영역 탈출 · 경로 미사용이므로 긴급도 LOW, 단 Value-선행 파싱 리팩터링 전 선제 업데이트 권장)
+④ `cargo update -p rustls -p quinn-proto`(B83/☐182 캐리 — upstream 0.23.48/0.11.19 실측)
+⑤ 슬래시 사유 게시(`emit!` 추가) + 관측된 실패 바인딩(☐278 — LOW 재발행)
+
+Sources: 매트릭스 2026-12-08 배치 Sources와 동일 + 로컬 실측(lib.rs · keeper 6파일 콜사이트 · 양 록).
