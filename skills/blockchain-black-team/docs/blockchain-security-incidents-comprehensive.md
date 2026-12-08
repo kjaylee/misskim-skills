@@ -1444,3 +1444,10 @@ GitHub 이슈 소셜 엔지니어링으로 악성 Super App 팩토리 **등록 �
 
 ### MSTFinance (BNB Chain, 2026-12-07, Blockaid 추정 ~$2.6M · 온체인 실측 순유출 1.37M BSC-USD + 686M MST — A2+A10족 강화)
 플래시론 → `subscribe` 흐름 트리거 → PancakeSwap MST/USDT 풀에서 MST 인출·**리저브 리셋** → 왜곡된 풀 스왑 → 추가 2 tx 잔여 인출(풀 잔여 ~4,176). 익스플로잇 2일 전 MS→MST 업그레이드 공지(12-05 — 맥락). Vector: **A2+A10 패밀리 강화**(신규 하위 3: 사용자 유발 AMM 리저브 조작 권한 경로 · 플래시론=특권 흐름 트리거 · 리셋 후 왜곡 풀 스왑) — WATCH(RCA 대기). Sources: The Defiant 12-07T14:47:09Z · crypto.news 12-07T16:24:43Z(Blockaid 인용 + 온체인 전송 리뷰).
+
+
+## 2026-12-08 (black timeline — A212 named)
+
+### Xave Finance (Balancer/EVM) — HLP pool non-inverse directional curves → 20 flash-loan round trips, ~$16,978 (A212)
+- HLP tagPHP-USDC 풀이 **같은 PHP 수량을 방향별로 다르게 평가**: originSwap은 오라클 패리티(1:1), targetSwap은 ~92.9% 커브 — bid/ask 정합성·TWAP 체크 부재. 공격자는 Balancer 플래시론으로 20회 매수-매도 왕복만으로 스프레드 반복 수확(권한 우회·상태 위조 0 — 두 산식의 곱 ≠ 1만으로 성립). SlowMist Hacked 2026-12-08 공개 · https://x.com/SlowMist_Team/status/2130201109184790959
+- **구조 좌표(A212)**: 발행 leg = 정적 파라미터 참조 vs 상환 leg = 실측 상태 참조 → 비-역변환. 플래시 소스 부재 환경에선 흐름 상한 속도의 저속 드레인으로 변형됨(Microstable PART B 실측 — lib.rs:1025-1027 정적 cr_target vs :1378-1401 실측 deposits/supply, redeem-fee CR ratchet :1360-1376·:1470-1475).

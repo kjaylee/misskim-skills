@@ -3999,3 +3999,29 @@ PART A 맥락: 창 2026-12-06T18:00Z→2026-12-07T18:00Z, 신규 named 1(**A210 
 ⑤ 슬래시 사유 게시(`emit!` 추가) + 관측된 실패 바인딩(☐278 — LOW 재발행)
 
 Sources: 매트릭스 2026-12-08 배치 Sources와 동일 + 로컬 실측(lib.rs · keeper 6파일 콜사이트 · 양 록).
+
+
+## 2026-12-09 — 일일 점검 (A6 day 123 — 코드 동결 지속 · A212 신규 대입 ⚠️부분방어 · HEAD 23c0163 캐리)
+
+PART A 맥락: 창 2026-12-07T18:00Z→2026-12-08T18:00Z, 신규 named 1(**A212 방향별 환전 커브 비-역변환 — Xave Finance 12-08 SlowMist 공개, ~$16,978, Balancer 플래시론 20 왕복**) + 게이트 ☐332. rekt 리드 전건 기흡수 · GH advisory(cargo) solana/anchor/spl 0.
+
+### PART B — 전수 대입 (live code, day 123 — 12-09 03:1x KST)
+
+| 벡터/렌즈 | 판정 | 근거 (live code) |
+|---|---|---|
+| **A212 신규 (방향별 비-역변환)** | ⚠️ **부분방어 — 경제 HIGH** | mint leg **정적** `floor(gross×SCALE/cr_target)`(lib.rs:1025-1027, cr_target=1.2) vs redeem leg **실측** `floor(floor(deposits×net/supply)×discount)`(:1378-1401). mint 출구 `total_value ≥ new_supply×cr_target`(:1174-1177)가 CR 하방 강제 → Xave형 즉시 프리미엄 불가. **개방축 3**: ① redeem fee 원장 갇힘(burn/supply 전액 :1360-1370·:1470-1475 vs payout net :1372-1376) → 모든 redeem이 CR 단방향 ratchet-up(ΔCR/CR≈f·x/(1−x)) ② redeem CR 상한 체크 전무(:1208-1480) ③ CR>~1.212 시 왕복 수확(keeper cr_target 추격 +5%/call 한계 :1731-1736). **차단축**: same-tx 플래시 루프 — per-tx 2%/1.5% 흐름 상한(:63-64·:1037-1043·:1264-1270) + per-slot(:1051-1056·:1272-1277) + SPL 실잔고(플래시 소스 부재) + progressive fee ≤1%(:67) |
+| **A6 (mstb_mint bare mut)** | ❌ **CRITICAL 123일차 캐리** | lib.rs:2320 `mint::authority = protocol_state` 핀 vs :2395-2396 bare `#[account(mut)]`(신원 핀 전무) — :1352-1358 자기참조 ATA 검증(공격자 공급 mstb_mint로 expected 유도) + ProtocolState에 mstb_mint 필드 부재. 위조 mint burn → 진짜 담보 인출 → 진짜 MSTB 보유. **수정 0 (day 123)** |
+| **A10 (burn CPI 축)** | ⚠️ HIGH 123일차 캐리 | :1360-1370 `token::burn` authority=user·전달 민트 — A6와 동일 축, A6 핀 시 동시 폐쇄 |
+| **HERMES-H1 (keeper 게시 평면)** | ⚠️ HIGH 123일차 캐리 | keeper hermes.rs:61-69 `HermesPostedUpdate` 7필드(symbol·collateral_index·price·confidence·publish_time·observed_slot·signature) — **`posted_price_account` 결속 필드 미추가** |
+| **B123 렌즈 (Chainflip libzmq UAF·피어-도달)** | ✅ NOT ACTIVE(구조적) | keeper Cargo.toml 전 의존성 직독 — **libzmq/zmq 미사용**(reqwest+rustls·tokio·anchor-client 0.31.1·pyth-sdk 0.10.6·chacha20poly1305). Lighter형 nonce k-재사용도 solana ed25519 결정적 nonce(RFC8032)로 평면 부재 |
+| **A212 변형 — dashboard/keeper 간접면** | ✅ NOT ACTIVE | docs/index.html 시크릿 스캔(api_key/secret/private_key/mnemonic/password/authorization/bearer) **0매치** · keeper 서명·오라클 경로 A212 무관(환전 산식 온체인 전용) |
+| **회전 평면 (A98족) · B45/☐278 · serde_json 0649/0650 · B83 록 핀** | 캐리(12-08 판정 유지) | 금일 렌즈 A212·B123·dashboard — 12-08 판정 테이블 그대로 유효(변경 파일 0 실측) |
+
+**신규 HIGH 1(A212 — 경제·지연형) + CRITICAL/HIGH 캐리 3(A6·A10·HERMES-H1)**. **블루팀 지시(유효 123일 + 금일 신규 2항)**:
+① A6 1-라인 핀(캐리): `:2395`에 `mint::authority = protocol_state` 대칭 핀 + `user_mstb_ata.mint == mstb_mint.key()` + `ProtocolState.mstb_mint: Pubkey` 영구 필드
+② **A212 방어(신규 — 3택 1)**: (a) redeem 출구 CR 상한 require `total_value ≤ new_supply×(cr_target + tol)` 또는 (b) mint 분모를 `max(cr_target, live_CR)`로 동기화(양 leg 역변환 정합성 확보) 또는 (c) redeem fee를 deposits/supply 비율 밖으로(별도 fee accumulator — CR ratchet 제거). 최소 (c)+(a) 병행 권고
+③ HERMES-H1(캐리): keeper `HermesPostedUpdate`에 `posted_price_account` 필드 추가
+④ serde_json `cargo update -p serde_json` ≥1.0.157(캐리 · 양 록 1.0.149)
+⑤ rustls/quinn-proto 업데이트(B83 캐리) · 슬래시 사유 게시(☐278 캐리)
+
+Sources: 매트릭스 2026-12-09 배치 Sources와 동일 + 로컬 실측(lib.rs :60-67·:1025-1056·:1174-1177·:1208-1480·:2320-2321·:2395-2399 전문 · keeper Cargo.toml·hermes.rs:61-69 · docs/index.html).
