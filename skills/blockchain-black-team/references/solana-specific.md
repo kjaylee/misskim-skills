@@ -3519,3 +3519,11 @@ Solana의 업그레이드 가능 프로그램은 **programdata 계정**에 바�
 ## Solana-Specific Defense Checklist Update — 2026-12-08 redteam batch
 
 326. ☐ **수량 파싱 표현-손실 강등(A211)**: keeper·운영 스크립트·CLI에 십진 수량 입력(f64 경유)이 도입되는가 — (a) 모든 f64→정수 캐스트에 `.round()`+범위 가드+비유한 fail-closed(`scale_to_6dp` 패턴) 강제 (b) 10^6회 규모 파이프라인(에어드랍·배당·수수료)의 선언-실행 원장 대조(drift 트립와이어) (c) 15-16 유효숫자 초과 수량의 f64 경로 거부(십진-정확 파서 채택) — Microstable 현재: 수량 파싱 f64 표면 0·온체인 u64 raw 도메인·캐스트 86지점 전수 판독 완료(RT-2026-0325-03 폐쇄)
+
+### 2026-12-09 — 부분 수정의 출시 경계 잔존(A213)의 Solana 평면 투영 + 게이트 1(☐333)
+
+**A213(anchor #5405/#5392 — 생성 코드 역직렬화 패닉족의 부분 수정·미출시)**: Solana 평면 확장 — (a) **declare_program!** 매크로(외부 프로그램 IDL로 생성된 클라이언트)의 accounts.rs 역직렬화가 v1.2.2에서 checked 경로 1멤버 가드 부재 실측(짧은 계정 → 패닉 = 인덱서·키퍼 DoS) (b) `#[account]` Borsh/zero_copy의 **unchecked 슬라이스**는 전 태그(v0.31.1·v0.32.3·v1.2.2) 공통 — 직접 `try_deserialize_unchecked` 호출자만 노출(checked는 v0.31.1 기준 guard=2 안전) (c) 수정(#5392 zero_copy 1/5 + #5405 잔여 4)은 master 전용 — **어떤 태그에도 실리지 않음** → Anchor '버전 상향 = 해결' 통념이 이 결함족에선 거짓(master git 핀 아니면 전부 노출) (d) A206(#5392 Result-계약 패닉 축)과 A213(수정-완전성 × 출시-경계 축)의 분리 — 블랙 12-08 ss 각주 「Anchor 버전 상향 시 changelog 확인 항목」에 #5405 병리 추적 추가.
+
+**Microstable 실측(전수)**: declare_program 0매치 · try_deserialize_unchecked 0매치 · 핀 anchor-lang 0.31.1 checked guard=2 · SPACE const 6/6 `8 + N` · keeper `wire::decode_account`(wire.rs:166) = 선검사→Err 전파 = **수정형태 선구 구현** → NOT ACTIVE(5중 비노출).
+
+333. ☐ **Anchor 역직렬화 경계·출시 추적(A213 ← anchor #5405/#5392)**: (a) Anchor 버전 상향·`declare_program!` 도입·직접 `try_deserialize_unchecked` 호출 도입 시 — #5405 병합 및 **태그 출시 여부**를 changelog에서 확인( master-only 수정 = 핀 무효) (b) 커스텀 역직렬화는 `wire::decode_account` 패턴(길이 선검사 → disc 대조 Err → borsh Err → trailing-bytes 경고) 유지 (c) 계정 데이터 길이 경계값(0·7·8·9·disc 직후 잘림) 역직렬화 테스트 추가 (d) 어드바이저리 patched 범위의 소급 변동(sequoia `>=2.5.0`→`>=2.6.0` 사례) — '특정 버전 이상 안전' 스냅샷 기록 시 재확인 조건 명시.
