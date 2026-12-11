@@ -3527,3 +3527,25 @@ Solana의 업그레이드 가능 프로그램은 **programdata 계정**에 바�
 **Microstable 실측(전수)**: declare_program 0매치 · try_deserialize_unchecked 0매치 · 핀 anchor-lang 0.31.1 checked guard=2 · SPACE const 6/6 `8 + N` · keeper `wire::decode_account`(wire.rs:166) = 선검사→Err 전파 = **수정형태 선구 구현** → NOT ACTIVE(5중 비노출).
 
 333. ☐ **Anchor 역직렬화 경계·출시 추적(A213 ← anchor #5405/#5392)**: (a) Anchor 버전 상향·`declare_program!` 도입·직접 `try_deserialize_unchecked` 호출 도입 시 — #5405 병합 및 **태그 출시 여부**를 changelog에서 확인( master-only 수정 = 핀 무효) (b) 커스텀 역직렬화는 `wire::decode_account` 패턴(길이 선검사 → disc 대조 Err → borsh Err → trailing-bytes 경고) 유지 (c) 계정 데이터 길이 경계값(0·7·8·9·disc 직후 잘림) 역직렬화 테스트 추가 (d) 어드바이저리 patched 범위의 소급 변동(sequoia `>=2.5.0`→`>=2.6.0` 사례) — '특정 버전 이상 안전' 스냅샷 기록 시 재확인 조건 명시.
+
+
+## Solana-Specific Defense Checklist Update — 2026-12-12 redteam batch
+
+### 2026-12-12 — 멀티프루프 캐시(A216)·기능 통합(A217)의 Solana 평면 투영 + A213족 정정(#5321 TS borsh 절단 검사 머지·미출시) + 게이트 2(☐341·☐342)
+
+**A213족 — 태그 핀 무효화 지속(A216·A217과 무관하나 동일 검증 규칙)**: Anchor **#5321 "fix(ts): reject truncated fixed-width borsh values"** 머지(2026-12-09T13:54:41Z, base master — 블랙 12-12 'open' 기록은 merged_at 오독, API 재실측). **미출시**(최신 태그 v0.32.3 = 11-03, 39일 · patch-unreleased 30연착). TS 클라이언트 고정폭 borsh 절단값 기각이 master에만 — `@coral-xyz/anchor` 핀으로는 받을 수 없음.
+
+**A216(멀티프루프 캐시-힛 우회)의 Solana/트리 평면**: 취약 크레이트 `ark-crypto-primitives`(RUSTSEC-2026-0664 · patched 0.5.1/0.6.1) — `solana/Cargo.lock` ark-* 9종은 전부 **solana-bn254 2.2.2(zk syscall 경유)**, ark-crypto-primitives·merkle 0매치. 체크리스트:
+- (a) zk 계열 의존(solana-zk-sdk·spl groth16 등)에 ark-crypto-primitives가 **transitive로 재진입**하는지 — `cargo update`/lock 갱신마다 grep(name = "ark-crypto-primitives").
+- (b) Merkle 멤버십(에어드랍·화이트리스트·상태루트 커밋) 신설 시 — opening별 독립 검증(Path::verify) 또는 캐시 히트 재비교; **공유 root 캐시가 '같은 노드'가 아니라 '같은 주소'의 증거**임을 리뷰 가이드에 명시.
+- (c) zk 증명 검증(verify) 다중-증명 병렬 처리 도입 시 증분 캐시 사운드니스 점검(A114/B114·A216 족).
+
+**A217(기능 통합에 의한 방어 비활성화)의 Solana/트리 평면**: agave #15066(12-09)가 워크스페이스 feature 통합 위험을 명문화 + `--unit-graph` 빌드 게이트(check_no_color)로 대응. 우리 트리:
+- (a) `programs/microstable/Cargo.toml` `anchor-lang = { 0.31.1, features = ["init-if-needed"] }` — **normal-dep feature 선언**(워크스페이스 전체에 통합 전파). init-if-needed 재초기화 평면은 기존 벡터(A45족)로 관리 — A217의 새 지점은 이 선언이 **그래프 단위 상태**라는 것(멤버 추가·의존 증가 시 통합 변화 추적 필요).
+- (b) keeper(clap·serde·reqwest·tokio·tracing-subscriber) feature는 기능 활성형 — 방어 비활성형 아님.
+- (c) 자체 `#[cfg(not(feature = …))]` 방어 0개 — 현재 비활성화 표면 없음. **anchor-lang 자체의 feature-게이트 방어**(예: `no-log`·`no-idl`류)가 통합으로 꺼지는 시나리오는 상위 의존의 features 선언으로 좌우됨 — `cargo tree -f "{f}" -i anchor-lang`로 통합 상태 관측 가능.
+
+**☐267 종결(agave 계정-스캔 RPC 폐기)**: v4.5.0 stable 폐기(deprecated since 4.5.0) 실탑재 + #17348(12-11) 스캔 인자 폐기. keeper 스캔 메서드(getProgramAccounts 등 6종) 전수 0매치 → 5.0 제거 시 파손 없음. 관측만 유지.
+
+**게이트**: **☐341**(Merkle 다중 검증면 신설 시 opening별 독립 검증/캐시 재비교) · **☐342**(의존성 추가 시 not(feature)-게이트 방어 통합 상태 점검 + `--unit-graph`류 빌드 게이트 도입 검토).
+
