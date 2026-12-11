@@ -4025,3 +4025,29 @@ PART A 맥락: 창 2026-12-07T18:00Z→2026-12-08T18:00Z, 신규 named 1(**A212 
 ⑤ rustls/quinn-proto 업데이트(B83 캐리) · 슬래시 사유 게시(☐278 캐리)
 
 Sources: 매트릭스 2026-12-09 배치 Sources와 동일 + 로컬 실측(lib.rs :60-67·:1025-1056·:1174-1177·:1208-1480·:2320-2321·:2395-2399 전문 · keeper Cargo.toml·hermes.rs:61-69 · docs/index.html).
+
+
+## 2026-12-12 — PART B 전수 점검 (day 126 · 관측-갭 회복 통합 창 12-08T18:00Z→12-12T03:00Z)
+
+**상태**: HEAD `23c0163`(2026-09-13) 불변 · dirty 40 안정 · lib.rs 161,059 bytes·mtime 2026-02-28(코드 평면 2월 이후 동결 승계) · 창 내 microstable .rs/Cargo 변동 0 · 12-10/12-11 전 레인 부재(git log 실측) → 통합 창 회수.
+
+| 벡터 | 판정 | 근거(전부 라인 직독) |
+|------|------|------|
+| **신규 — A214 비-스왑 상태천이 가격 기록 (Astroport 12-08)** | ✅ 방어됨(6중) | (1) 가격 기록 경로 단일성: `vault.price`/`twap_price` 기록 사이트 = update_oracle(키퍼 2-of-3) 내부 `update_vault_oracle`(:713-745·:3134)·init(:3059·:3109)뿐 — mint/redeem/청산에서 가격 기록 0(grep 실측) (2) per-update 편차 클램프 `TWAP_MAX_DEVIATION_PPM=2.5%`(:77-78) — Astroport #505 수정(2× EMA 캡)의 동일 계층 사전 구현·80배 강도 (3) 소비 시점 `validate_spot_vs_twap`(:996-997·:2898) — 갭-매매 전제 제거 (4) 슬롯당 1회 갱신(:2650-2651·:3124-3134) (5) PRICE_MIN/MAX·CONFIDENCE·staleness(:692-703) (6) 쓰기 = 키퍼 쿼럼 — 공격자 기록 경로 부재(키퍼 침해 전제는 HERMES-H1/A3 캐리로 수렴) |
+| **신규 — A215 검증 위임 입력-도메인 갭 (Fhenix 12-10)** | ✅ NOT ACTIVE(3중·구조적) | (1) FHE/ZK/증명 검증 평면 부재 — `ciphertext/groth16/plonk/bls12/alt_bn/zk_proof/merkle` lib.rs grep 0매치(12-08 BN254 전수 재승계) (2) 키퍼 서명 검증 = 표준 ed25519(서드파티 검증 위임 원시체 부재) (3) `wire::decode_account`(wire.rs:166) 선검사→Err = '검증 도메인=소비 도메인' 양성 대조군. LATENT: 검증 위임 원시체 도입 시 ☐339 선행 |
+| **A6 (캐리)** | ❌ CRITICAL day 126 | :2320-2321 `mint::authority = protocol_state` 핀 vs :2395-2396 bare `#[account(mut)]` mstb_mint — sed 재실증(구조: ProtocolState.mstb_mint 필드 부재로 신원 검증 불가) |
+| **A10 (캐리)** | ⚠️ HIGH day 126 | :1360-1370 `token::burn` CPI `authority: ctx.accounts.user` — 재실증 |
+| **HERMES-H1 (캐리)** | ⚠️ HIGH day 126 | hermes.rs:61-69 `HermesPostedUpdate` 7필드 — `posted_price_account` 결속 부재 재실증 |
+| **A212 (12-09 승계)** | ⚠️ 부분방어(경제 HIGH) | 12-09 배치 실측 승계 — mint 정적 cr_target(:1025-1027) vs redeem 실측 deposits/supply(:1378-1401)·redeem-fee CR ratchet·redeem CR 상한 부재 — 코드 동결로 판정 불변 |
+| **대시보드 시크릿 스캔** | ✅ 0매치 | docs/index.html `api_key/apiKey/secret/mnemonic/password/bearer` grep 0 |
+
+**신규 게이트**: ☐338(가격-기록 트리거 인벤토리 — 가격 상태를 기록 가능한 모든 상태천이 열거 + 한계 스팟가 증명 + EMA 입력 편차 상한) · ☐339(검증 위임 계약 — 서드파티 검증 원시체 통합 시 도메인 일치 증명 + 코드 계약 기준 + 전체 형식 독립 검증) · ☐340(TWAP 누적 드리프트 상한 — per-update 클램프와 별도 N-슬롯/시간 창 누적 편차 상한 + 오프라인 독립 피드 대조).
+
+**블루팀 지시(캐리 재발행 + 신규 2)**:
+① A6 CRITICAL day 126 — ProtocolState에 `mstb_mint` 필드 추가 + Redeem ctx `mint::authority`/`#[account(address = ...)]` 핀(기존 지시 승계)
+② A212 방어 3택 1(12-09 승계): redeem 출구 CR 상한 require 또는 mint 분모 max(cr_target, live_CR) 동기화 또는 별도 fee accumulator — 최소 (c)+(a) 병행
+③ HERMES-H1(캐리): keeper `HermesPostedUpdate`에 `posted_price_account` 필드 추가
+④ serde_json `cargo update -p serde_json` ≥1.0.157(캐리·양 록 1.0.149) + p521/ecdsa 회전 점검 불요(트리 0매치 기록)
+⑤ **신규(☐340 관련, LOW·강화 권고)**: TWAP 누적 편차 상한 추가 — 예: 12h 창 ±10% 초과 시 oracle-degraded 경로로 강등(현재 per-update 2.5% 클램프만 존재 — 키퍼 침해 시 (1.025)^N 래칫 개방)
+
+**Sources**: attack-matrix 2026-12-12 배치 Sources와 동일 + 로컬 실측(lib.rs :77-78·:2650-2651·:692-745·:942-997·:2898·:3117-3134·:2320-2321·:2395-2396·:1360-1370 sed·grep 전문 · hermes.rs:61-69 · docs/index.html 시크릿 스캔 · misskim-skills git log).

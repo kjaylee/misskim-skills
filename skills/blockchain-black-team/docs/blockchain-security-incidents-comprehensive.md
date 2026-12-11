@@ -1451,3 +1451,17 @@ GitHub 이슈 소셜 엔지니어링으로 악성 Super App 팩토리 **등록 �
 ### Xave Finance (Balancer/EVM) — HLP pool non-inverse directional curves → 20 flash-loan round trips, ~$16,978 (A212)
 - HLP tagPHP-USDC 풀이 **같은 PHP 수량을 방향별로 다르게 평가**: originSwap은 오라클 패리티(1:1), targetSwap은 ~92.9% 커브 — bid/ask 정합성·TWAP 체크 부재. 공격자는 Balancer 플래시론으로 20회 매수-매도 왕복만으로 스프레드 반복 수확(권한 우회·상태 위조 0 — 두 산식의 곱 ≠ 1만으로 성립). SlowMist Hacked 2026-12-08 공개 · https://x.com/SlowMist_Team/status/2130201109184790959
 - **구조 좌표(A212)**: 발행 leg = 정적 파라미터 참조 vs 상환 leg = 실측 상태 참조 → 비-역변환. 플래시 소스 부재 환경에선 흐름 상한 속도의 저속 드레인으로 변형됨(Microstable PART B 실측 — lib.rs:1025-1027 정적 cr_target vs :1378-1401 실측 deposits/supply, redeem-fee CR ratchet :1360-1376·:1470-1475).
+
+
+## 2026-12-07 → 2026-12-12 — black timeline (2026-12-12 배치 — 관측-갭 회복 통합 창)
+
+- **2026-12-07 — Latitude.sh** — SlowMist Hacked 행 등재(12-09 배치 스냅샷 이후 추가 관측) · 1차 소스·기작 미획득(DDG/Bing/DefiLlama/rektradar 전부 미포착) → **WATCH(기작 미확인 — 시명 금지, RCA 시 재판정)**. [2026-12-12 블랙 관측-갭 회복 등재]
+- **2026-12-07 — DorkFi** — 동일 창 관측-갭 회복 · 기작·금액 1차 소스 미획득 → **WATCH(시명 금지)**. [2026-12-12 블랙 등재]
+- **2026-12-08 — Astroport PCL (Terra)** — LUNA/arbLUNA·ampLUNA/arbLUNA 풀 가격 조작: `provide_liquidity`가 **예치 잔여물 비율을 풀 '최종 가격'으로 기록**(스왑 0회 가격 프린트) · **왕복 스왑이 풀 상태를 복원하며 두 번째 leg의 평균 실행가를 기록**(가격-상태/풀-상태 탈결합 — 풀 3.10에서 4.81 기록) · 정적 기간 후 **더스트 스왑으로 오라클 EMA·price_scale 인출 후 갭 매매**. 수정 = PR #505: 모든 deposit/swap 후 **수수료 전 한계 스팟가 기록** + **오라클 EMA 입력 2×price_scale 상한** + 이주 시 가격상태 리셋. Vector: **A214 신규 명명(2026-12-12)** — 비-스왑 상태천이 가격 기록. [공식 수정 PR #505 직독 — created 12-08T18:22Z 배치 경계 미스 회수]
+- **2026-12-08 — Skate** — periphery 인프라 **설정 오류**(팀 공개 — 피해 풀 팀 보충·**사용자 손실 0**, 정확한 기술 원인·네트워크·금액 미공개) → **WATCH(시명 금지 — RCA 시 재판정)**. [2026-12-12 블랙 관측-갭 회복 등재]
+- **2026-12-10 — Fhenix CoFHE (Arbitrum, ~$66K)** — 공식 RCA(12-11): **서드파티 ZK 검증 함수를 문서 버전 기준 통합한 갭** → **ZK 증명 검증 통과 ≠ 암호문 형식 검증** — 공격자의 **malformed encrypted inputs** 수용 → CoFHE 계약에서 ~$66K 추출. 수정: 전체 encrypted input 형식 검증("rather than relying solely on ZK proof verification") + ZK 기반 검증 제거·중복 컴포넌트 제거 + 모니터링 + PQAI 이주. Vector: **A215 신규 명명(2026-12-12)** — 검증 위임의 입력-도메인 갭(12-08 좌표 「검사기-상징 vs 해석기-의미」의 사고-등급 실증). [관측-갭 회복 — 12-10/12-11 레인 부재]
+- **2026-12-10 — AllBlue DEX (Avalanche, ~$49,681 팀 보고 — USDC 1,166/bAUSD 48,520)** — "MiningPool exploit; root cause not yet publicly detailed"(팀: 봇이 익스플로잇 tx 프론트런)·상태 open·반환 요청 중 → **WATCH(RCA 시 재판정)**. tx: 0x7faf4d37...·0x1ecce400... [rektradar 브리프 직독]
+- **2026-12-11 — VLX (BSC, ~$21.9K 의심)** — TenArmor 경보 단독 "suspected attack" → **미확정 등재(시명 금지 — Maverick ☐294 판례 준용)**.
+- **[2026-12-12 보강] Superfluid(12-07, ~$950K)** — 공식 포럼 인시던트 리포트(POST#1·12-07T10:34Z) 확보: GitHub 이슈 소셜 엔지니어링 → 악성 Super App 등록 → **9개 Super Token 리저브 드레인** · 팩토리 등록 권한 폐기 · 타 네트워크 흔적 없음 — A210 축 공식 확정 · 상세 기술 보고(48h 예고) 미관측 → 콜백 코드 경로 WATCH 유지.
+- **[2026-12-12 보강] MSTFinance(12-07, ~$1.18M USDT 보수~2.6M 포함)** — CertiK 독립 분석: "flawed reward refill mechanism — subscribe 함수 조작으로 풀 리저브 변경" — Blockaid와 **기작 2중 독립 소스 수렴** · 코드 경로 미공개 → WATCH 근거 갱신.
+- **[2026-12-12 각주] supply-chain**: ToB orjson 미패치 크리티컬 2(직렬화 RCE·캐시-포이즈닝 — 유지보수자 4개월 무응답·meteorjson 포크 방출·3,000/17,000 의존) · p521 RUSTSEC-2026-0662(P-521 prehash ≥66B 결정적 서명 개인키 회복 — 키 회전) · ark-crypto-primitives 0664(MultiPath 캐시 히트 미비교 → 위조 opening 수용 — Liquid 09-06 쌍둥이) · Anchor #5321(TS truncated borsh 거부 — 미출시 30연착).
