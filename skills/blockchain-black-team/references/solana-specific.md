@@ -3566,3 +3566,23 @@ Solana의 업그레이드 가능 프로그램은 **programdata 계정**에 바�
 
 347. ☐ **환율 기반 가격 담보 승인 계약(A218 — Hylo)**: LST·LRT·이자부 스테이블·공유 리저브 토큰을 담보/예치 자산으로 승인하기 전에 — (a) 자산-차입 leg와 부채-장부 leg가 **같은 레이트 사본·같은 슬롯**을 소비하는지(두 사본 금지 또는 live>cached일 때 cached 채택) (b) 리저브 토큰 잔고 vs 장부 델타(기부·직접 송금)를 감지하는 인벤토리가 있는지(잉여의 귀속처 명시) (c) 선손실 풀 자동 결제에 tx당·슬롯당 소각 상한과 풀 잔고 비율 트립와이어가 있는지 (d) 수수료가 초과지급 마진보다 큰지(아니면 수수료는 쌍대 수익) — 4충 전부 통과 시에만 승인.
 348. ☐ **가격 편차 게이트의 leg 대칭(A218 잔여 — PT-BLACK-1213-01)**: 모든 자산 흐름 인스트럭션(mint·redeem·청산·rebalance·파생 지급)이 **동일한 degraded 임계**(선택 볼트뿐 아니라 분모에 들어가는 전 볼트)를 적용하는지 — CR/솔벤시 분모 함수(`total_collateral_value`류)가 편차 상태 가격을 배제하거나 `min(price, twap)`으로 클램프하는지, 완화형 할인(redeem `degraded < 4`·하한 5%)이 degraded 볼트 수에 비례해 스케일되는지 — 인스트럭션×게이트 매트릭스를 테스트로 고정.
+
+## Solana-Specific Defense Checklist Update — 2026-12-13 redteam batch
+
+### 2026-12-13 — 위치 결합의 이름-맹목(A219, Anchor #5418 TS 코더 const 제네릭 길이)의 Solana 평면 투영 + 절단-수용 축의 제2 디코더 확장(#5323) + A193 쌍둥이 분기(#5298 open·#5299 머지) + 게이트 1(☐349)
+
+**A219(위치 결합의 이름-맹목)의 Solana/Anchor 평면**:
+- (a) **결함의 존재 범위 = 공개 태그 전체**: `ts/packages/anchor/src/coder/borsh/idl.ts` `resolveArrayLen`의 `genericArgs.find((g) => g.kind === "const")` — **v0.31.1(우리 핀)·v0.31.3·v0.32.3·v1.2.2 전부 1히트**(태그 raw grep 2026-12-12T18:4xZ · master raw도 1히트 = 수정 #5418 미머지). 즉 **`@coral-xyz/anchor`로 IDL 구동 디코딩을 하는 모든 Solana TS 클라이언트가 결함 보유** — 트리거(한 필드에 const 제네릭 길이 2개 이상 = 중첩 배열 `[[u8; N]; M]`)가 있는 타입에서만 발화.
+- (b) **Anchor 특화 좌표 — 선언에는 이름이 있고 사용점에는 없다**: IDL `generics`는 **정의 쪽**이 `{kind:"const", name:"N", type:"usize"}`(이름 있음), **사용점**이 `{kind:"const", value:"2"}`(이름 없음). 사용점 목록에서 길이를 풀 때 **위치(선언 순서)** 가 유일한 단서가 되며, #5418 수정조차 `param` 미부착 목록에 **위치 폴백을 유지**한다("Argument lists without names keep the current positional fallback") — "위치 = 이름의 증거" 가정이 수정 후에도 남는 지점. 리뷰 규칙: *IDL 구동 코더의 모든 길이·타입 조회는 `g.name === len.generic`식 **이름 일치**를 써야 하고, 이름 없는 목록은 길이 1일 때만 수용해야 한다.*
+- (c) **Rust 쪽은 무관**: `anchor-client`(Rust)·`anchor-lang` 계정 역직렬화는 정적 타입 → 동적 길이 해석 없음. 결함 평면 = **TS/JS 코더 전용**(`BorshCoder`·`coder.accounts`·`coder.types`·`accounts.size`). keeper(`anchor-client 0.31.1` + 수제 borsh `wire.rs:181`·`hermes.rs:499`·`oracle.rs:494`)는 비해당.
+- (d) **파생 상실 모드**: `accounts.size()` 과소 보고(7→5) → `getProgramAccounts` `dataSize` 필터 사용 클라이언트에서 **계정 미검색**(무결과 = 정상 오판) + 디코딩은 **성공**하되 배열 뒤 필드가 어긋난 오프셋에서 읽힘(encode만 throw = 디버그 시 라우드, 운영 디코딩은 무음).
+
+**족 갱신 — 절단-수용 축(A126/A203/A213)의 제2 디코더(#5323, open — 창 내 리베이스·리팩터)**: #5321 = `ts/packages/borsh` 고정폭 값 · **#5323** = `ts/packages/anchor/src/program/token-account-layout.ts`(**`buffer-layout` 직접 사용**, borsh 아님)의 `decodeTokenAccount` — `Buffer.slice` 클램프로 **close authority까지 못 미치는 잘린 계정을 수용·다른 주소 보고**(mainnet 실측 1B 부족 → 다른 주소, 32B 부족 → `1111111…` · 165길이 중 32개 무음) + `COption` None 가지의 **예약 32B 미요구 null**. SPL `Pack` LEN=165가 거부하는 바이트를 클라이언트가 수용 = **수용 도메인 비대칭(A203)**. 리뷰 규칙 보강: *역직렬화기 감사는 '어느 라이브러리'가 아니라 **패키지 안의 모든 고정폭 읽기 경로**(borsh·buffer-layout·수제 `slice`)를 열거* — `Buffer.subarray/slice`는 **짧은 입력에서 던지지 않고 클램프**한다는 전제를 명시하고 필드별 `assertReadableBytes`류 선검사를 요구한다(#5323 수정 형태 — 전체 버퍯 검사는 Token-2022 확장 바이트를 깨므로 필드별).
+
+**홀드 — A193의 표면 분할**: **#5299**(deploy 타깃 ≠ Anchor.toml 선언 → 경고) **머지 2026-12-10T17:29:15Z** · **#5298**(깨진 Anchor.toml → Solana CLI 설정 낙관 폴백 = **mainnet 기본값** 방지) **open** → "선언≠실행" 축에서 **경고 쪽만 master**, 자금 경로(클러스터 전환) 쪽은 미머지. Microstable ☐274(`anchor_version = "0.31.1"` 버전 핀 LATENT) 그대로. **#5293**(Anchor.toml 재기입 시 주석·서식 보존 — `toml_edit`, 머지 12-10T16:27:12Z): `anchor config set`의 전체 재기록이 **사람 검토 흔적을 지우는** 변형(A193족 각주). 전부 미출시(태그 v0.32.3 = 11-03, 40일).
+
+**Microstable 트리 실측(day 127)**: const 제네릭 매개변수 0 · 제네릭 struct/enum 21개 = 프로그램 20개 전부 `<'info>` Accounts + keeper `SecondaryRpcRuntime<'a>`(수명 전용) → **A219 NOT ACTIVE(타입-수준)** · 노출 실재 = `@coral-xyz/anchor@^0.31.1`(취약 라인 1히트) + TS 디코딩 호출 `solana/tests/microstable.ts`·`devnet-e2e.ts`·`scripts/devnet-agents.ts`(계정 fetch — 전부 비제네릭 · IDL 소스 = 로컬 빌드 산출물 `anchor.workspace`/`target/idl/microstable.json` → 체인 IDL fetch 0) · `dataSize|memcmp|accounts.size` 0 · `decodeTokenAccount|TOKEN_ACCOUNT_LAYOUT` 0(#5323 미도달) · keeper = anchor-client 정적 타입.
+
+**게이트**: **☐349**(중첩 const 제네릭 타입 도입/TS 패키지 갱신 시 TS 디코딩 Rust 바이트 대조).
+
+349. ☐ **제네릭 결합표의 이름-일치 점검(A219 — Anchor #5418 `resolveArrayLen`)**: (a) `@coral-xyz/anchor` TS 코더로 계정/타입을 디코딩하는 모든 경로(현재 `solana/tests/*.ts`·`scripts/devnet-agents.ts`)에 대해 **const 제네릭 매개변수 2개 이상인 타입**(중첩 배열 `[[T; N]; M]`·복수 길이 필드) 도입 금지 — 수정 PR 머지 + 태그 출시 + 핀 갱신 전까지 (b) 도입 시 **TS 디코딩 결과를 Rust `borsh::to_vec` 고정 바이트와 대조**하는 테스트(encode·decode·`accounts.size()` 3종 — #5418 회귀 테스트 형식) 필수 (c) TS 패키지 버전 갱신 시 `resolveArrayLen`의 이름-일치(`g.param === param`)를 태그 raw grep으로 확인 (d) `getProgramAccounts` `dataSize` 필터에 `accounts.size()`를 쓰는 클라이언트가 생기면 크기 과소보고 = 계정 미검색 모드를 테스트로 고정.
