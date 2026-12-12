@@ -4051,3 +4051,31 @@ Sources: 매트릭스 2026-12-09 배치 Sources와 동일 + 로컬 실측(lib.rs
 ⑤ **신규(☐340 관련, LOW·강화 권고)**: TWAP 누적 편차 상한 추가 — 예: 12h 창 ±10% 초과 시 oracle-degraded 경로로 강등(현재 per-update 2.5% 클램프만 존재 — 키퍼 침해 시 (1.025)^N 래칫 개방)
 
 **Sources**: attack-matrix 2026-12-12 배치 Sources와 동일 + 로컬 실측(lib.rs :77-78·:2650-2651·:692-745·:942-997·:2898·:3117-3134·:2320-2321·:2395-2396·:1360-1370 sed·grep 전문 · hermes.rs:61-69 · docs/index.html 시크릿 스캔 · misskim-skills git log).
+
+## 2026-12-13 — 일일 점검 (A6 day 127 · PART B 전수 — 창 2026-12-11T18:00Z → 2026-12-12T18:00Z · 24h 정상)
+
+**상태**: HEAD `23c0163`(2026-09-13) 불변 · dirty 40 안정 · lib.rs 161,059 bytes·mtime 2026-02-28 13:21:13(코드 평면 동결 승계) · 창 내 microstable .rs/Cargo 변동 0 · 전일 3레인 정상 실행(`f00b081`·`c4b44ea`·`ccfa7f4`) · 본 배치 PART A 커밋 `f2a1a76`.
+
+| 벡터 | 판정 | 근거(전부 라인 직독) |
+|------|------|------|
+| **신규 — A218 epoch-저장 레이트 vs live 레이트 이중 사본 (Hylo 12-11 22:16Z, Solana)** | ⚠️ 부분방어(MEDIUM — PT-BLACK-1213-01) | 본체 ✅ 구조적 4중: (1) 환율 기반 담보 0 — 4볼트 전부 평가 스테이블(USDC·USDT·DAI·USDS) Pyth 직접 USD pubkey 핀(:97-100)·`exchange_rate\|xrate` 0·`LST\|JitoSOL\|mSoL\|stSOL` 0 (2) 기부-레이트 평면 0 — `.balance` 0매치, valuation = 장부 `total_deposits`(:3531-3535) (3) 선손실 풀 0 — `stability\|earn_pool\|first_loss\|socializ` 0매치, `rebalance`는 가중치만 갱신(:1608 — 자금 이동·손실 정산 0) (4) 가격 사본 단일·슬롯당 1회 갱신(:3124-3141)·소비 시점 편차 게이트 2.5%(:3588-3594) → 13% 갭 거부. 잔여: (5) **redeem `degraded_redeem_vaults < 4`(:1255)** — 3/4 편차·stale 볼트 허용, 보상 = 할인 하한 5%(:3811-3812)·상한 25%(:3809), 지급량은 `preview_redeem_from_vault(total_deposits, net, supply, discount)`(:1378-1401)로 토큰 단위 비례 → 가격이 수량을 바꾸지 않음(직접 추출 경로 아님) (6) **mint CR 분모 `total_collateral_value`(:3528-3541)가 미선택 3볼트 `v.price`를 무검증 소비** — `total_value ≥ new_supply×cr_target`(:1174-1178)인데 편차 검사는 선택 볼트만(:994 `require!(!selected_oracle_degraded)`·:997 `validate_spot_vs_twap`). LATENT 활성화 = Pyth 퍼블리셔 편차 또는 키퍼 게시 편차(HERMES-H1·A3 캐리로 수렴) — 평가 스테이블·Pyth 퍼블리셔 체계에서 공격자 도달 경로 현재 0 (7) 흐름 상한: redeem 1.5%/tx(:64·:1264-1270)·3%/slot(:62)·절대 2,500 MSTB/slot(:65)·점진 수수료(:1259) → Hylo 「12초 11회·1회차 9.11M USDC」의 구조적 상한 |
+| **A6 (캐리)** | ❌ CRITICAL day 127 | :2320-2321 `#[account(mut, mint::authority = protocol_state)]` 핀 vs :2395-2396 bare `#[account(mut)]` mstb_mint — 재실증(ProtocolState에 mstb_mint 필드 부재는 11-30 확정 승계) |
+| **A10 (캐리)** | ⚠️ HIGH day 127 | :1360-1370 `token::burn` CPI `authority: ctx.accounts.user`(:1366)·:1353-1357 자기참조 ATA 유도 — 재실증 |
+| **HERMES-H1 (캐리)** | ⚠️ HIGH day 127 | hermes.rs:61-69 `HermesPostedUpdate` 7필드(symbol·collateral_index·price·confidence·publish_time·observed_slot·signature) — keeper 전체 `posted_price_account` 0매치 |
+| **A212 (캐리)** | ⚠️ 부분방어(경제 HIGH) | :1025-1027 mint 정적 `cr_target` vs :1378-1401 redeem 실측 `deposits/supply` — 코드 동결으로 판정 불변 |
+| **B45 (캐리)** | ❌ (배포 델타 축) | keeper 게이트 배선 main.rs:169(주 RPC)/:179(보조) → utils.rs:892 `enforce_upgrade_authority_pinning`(EXPECTED=none\|pubkey·불일치 하드페일 :1013-1034) → :896 `verify_upgrade_authority_immutable`(allowlist=warn 후 통과) — **신원만·기동 1회·programdata 바이트/slot 대조 0**(PT-ARCH-1129-01 캐리) |
+| **☐278 벌칙-귀속 (캐리)** | ⚠️ | :574-632 `slash_agent` — 쿼럼 2-of-3(:580)·treasury 핀(:585)·50% 상한(:4153-4156)·100슬롯 쿨다운(:4158-4161) / `let _ = reason;` **실측 :632**(스킬 기재 :631 → 1행 교정)·`emit` 0·사유-실패 결합 require 0 · AgentStatus 비테스트 독자 6(482·506·534·559·4165·**4212 추가 실측** `== Active`) — `Slashed` 단독 구별 코드 0 → Slashed→Deregistered 전이 가능(자금 잠김 아님 — 11-27 결론 유지) |
+| **회전/권한 평면 (캐리)** | ✅ 대칭 | `rotate_keeper_set` :1895-1924 — `require_keeper_quorum`(:1900)·2단계(`pending_keeper_set` :1911 → `KEEPER_ROTATION_DELAY_SLOTS=100` :133) — 회전 임계 = 자금 임계(2-of-3) |
+| **록 핀 (드리프트 재실측)** | ⚠️ | quinn-proto 0.11.13(B83 HIGH·upstream 0.11.19) · rustls 0.21.12+0.23.36(☐182·**upstream 0.23.49가 12-11 창 내 릴리스** — RustSec 커밋 0이라 어드바이저리 미동록, 드리프트만) · tokio 1.49.0(☐205) · openssl 0.10.75(☐206 LOW·upstream 0.10.82) · serde_json 1.0.149(LATENT·≥1.0.157) · anchor-lang 0.31.1(릴리스 v0.32.3·v0.31.3·v0.30.4 전부 11-03 — #5321 미출시 31연착) |
+| **대시보드 시크릿 스캔** | ✅ 0매치 | docs/index.html(30,413B) 외부 script src 0·innerHTML 0·eval 0·document.write 0·fetch 0·`api_key\|apiKey\|secret\|mnemonic\|password\|bearer` 0 |
+
+**신규 게이트**: ☐347(환율 기반 가격 담보 승인 계약 — 단일 정준 레이트·기부 감지·선손실 자동 결제 상한·수수료>마진 검사) · ☐348(가격 편차 게이트의 leg 대칭 — 전 자산 흐름 동일 degraded 임계 + CR 분모 degraded 볼트 배제/min(price, twap)).
+
+**블루팀 지시(신규 1 + 캐리 재발행)**:
+① **신규 PT-BLACK-1213-01 (MEDIUM — Hylo A218 잔여)**: (a) mint의 CR 분모를 지키는 두 가지 중 택 1 — `require!(count_degraded_vaults(vaults, slot, MINT_ORACLE_STALENESS_MAX, HIGH_VOL_ORACLE_STALENESS_MAX) == 0, ErrorCode::OracleDegraded)` 추가, 또는 `total_collateral_value`(:3528-3541)에 클램프 인자를 넣어 `min(v.price, canonical_twap_price(v.price, v.twap_price))`로 계산 (b) redeem 완화형 게이트는 설계의도(출구-벌금)이므로 임계 강화(`< 4`→`< 2`) 또는 **degraded 볼트 수에 비례한 할인 하한 스케일**(현재 1~3개 전부 5% 고정 :3811-3812) 중 택 1 — Hylo형 「지급 leg 약한 게이트」의 선행 봉쇄 (c) 인스트럭션×가격게이트 매트릭스 테스트 고정(☐348).
+② A6 CRITICAL day 127(캐리) — ProtocolState에 `mstb_mint: Pubkey` 영구 필드 추가 + Redeem ctx `#[account(address = protocol_state.mstb_mint)]`·`mint::authority` 대칭 핀 + 사용자 ATA-민트 constraint.
+③ A212(캐리) — redeem 출구 CR 상한 require 또는 mint 분모 `max(cr_target, live_CR)` 동기화 또는 fee accumulator 분리 — 최소 (c)+(a) 병행.
+④ HERMES-H1(캐리) — keeper `HermesPostedUpdate`에 `posted_price_account: Pubkey` 필드 추가 + Pyth 계정 결속 검증.
+⑤ cargo update(양 록 동시) — serde_json ≥1.0.157 · rustls ≥0.23.49 · quinn-proto ≥0.11.19 · openssl ≥0.10.82 — 갱신 후 `cargo tree` 재확인.
+
+**Sources**: https://bitquery.io/investigations/hylo-exploit-solana-stablecoin · https://onchainbeat.com/news/2026/12/hylo-triggers-emergency-pause-on-solana-protocol-as-hyusd-falls-to-81-cents/ · https://defi-due-diligence.com/news/hylo-exploit-hyusd-earn-pool/ · https://en.theblockbeats.news/flash/382487 · https://rektradar.xyz/briefs/web3-daily-exploits-12-dec-2026-hylo-5-2m-sol-rate-gap.json · https://crates.io/api/v1/crates/{quinn-proto,openssl,rustls,serde_json} · https://api.github.com/repos/coral-xyz/anchor/releases · https://api.github.com/repos/rustsec/advisory-db/commits?since=2026-12-11T18:00:00Z · 로컬 실측(lib.rs :60-82·:940-1001·:1168-1180·:1222-1296·:1353-1402·:1534-1618·:1895-1929·:2318-2322·:2393-2398·:3124-3145·:3176-3207·:3505-3640·:3784-3816 직독 · hermes.rs:61-69 · keeper utils.rs:892·:896-1034·main.rs:169/:179 · 양 `Cargo.lock` 파싱 · docs/index.html 스캔)
