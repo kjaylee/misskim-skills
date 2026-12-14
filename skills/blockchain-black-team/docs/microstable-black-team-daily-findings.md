@@ -4112,3 +4112,43 @@ Sources: 매트릭스 2026-12-09 배치 Sources와 동일 + 로컬 실측(lib.rs
 
 **Sources**: https://tg.me/gmx_announcements/1292 · https://mempoolbrief.com/articles/gmx-loses-420-067-to-solana-arbitrage-exploit · https://github.com/anza-xyz/agave/commit/baa14fc9 · https://crates.io/api/v1/crates/{quinn-proto,openssl,rustls} · https://api.github.com/repos/coral-xyz/anchor/releases · https://api.github.com/repos/rustsec/advisory-db/commits?since=2026-12-12T18:00:00Z · 로컬 실측(lib.rs :144-2626 인스트럭션 전수 · :474-489·:574-632·:904-1001·:1208-1270·:1353-1369·:1378-1381·:1488-1610·:1621-1632·:1895-1928·:2318-2322·:2393-2396·:2530-2535 직독 · `cancel` 전수 grep 0 · hermes.rs:61-69 · keeper utils.rs:822-894·:896-931·:1003-1031·:1913-1999·:2070-2077 · main.rs:166-181 · 양 `Cargo.lock` 파싱 · docs/index.html 스캔)
 
+
+## 2026-12-15 — 일일 점검 (A6 day 129 · PART B 전수 — 창 2026-12-13T18:00Z → 2026-12-14T18:00Z · 24h 정상)
+
+**코드 상태(불변 재실측)**: `solana/programs/microstable/src/lib.rs` **161,059B · mtime 2026-02-28 13:21:13** · HEAD `23c0163` · dirty 40 · keeper/Cargo.lock 부재 **day 36** · 대시보드 `docs/index.html` 30,413B — 외부 `<script src>` **0** · 로컬 script src 2 · innerHTML/document.write/eval/fetch/XMLHttpRequest/new Function/importScripts/location.href/postMessage **전부 0**.
+
+**오늘 배치 렌즈(PART A)**: A223(Aquarius 부호 변환 × 상대 토큰 no-op 성공) · 퍼플 큐 인계 3(Bebop·IOTA EVM·Aquarius) · RUSTSEC 0673(slack-morphism 유효값 누출)·0674(uu_split 경로 TOCTOU)·0676(s2n-quic DoS) 관측-갭 회복 · 0675(ecdsa P-521 비트-윈도우 회귀) · agave #17066/#17064(방어-한계 상향)·#17404(경계 클램프).
+
+| **벡터** | **판정** | **근거(코드 직독)** |
+|---|---|---|
+| **A6 — Mint Authority 비대칭**(캐리) | ❌ **CRITICAL day 129** | `:2320 #[account(mut, mint::authority = protocol_state)]`(Deposit) vs `:2395 #[account(mut)]`(Redeem) — 비대칭 불변 · `ProtocolState`에 `mstb_mint` 필드 부재(재실측 승계) |
+| **A10 — Burn CPI 권한**(캐리) | ⚠️ HIGH day 129 | `token::burn` `authority: user` `:1360-1369` · ATA는 전달받은 민트 기준 유도 `:1353` |
+| **HERMES-H1 — 서명 페이로드 필드 결속**(캐리 + **Bebop 수렴**) | ⚠️ HIGH day 129 | `HermesPostedUpdate` 7필드(symbol·collateral_index·price·confidence·publish_time·observed_slot·signature — hermes.rs:61-69) · `posted_price_account` 부재 — 「서명이 소비자가 읽는 모든 필드를 결속하는가」 축이 Bebop MM 서명 결함의 범용 통제문과 동일 |
+| **A212 — 환전 커브 비-역변환**(캐리) | ⚠️ 경제 HIGH day 129 | mint 정적 `cr_target` `:1025-1027` vs redeem 실측 `preview_redeem_from_vault(total_deposits, net, supply_before)` `:1378-1401` · 흐름 상한 2%/1.5% `:63-64` |
+| **B45 / PT-BLACK-1214-01 — 배포-증명**(캐리) | ❌ + MEDIUM | `verify_program_deployed` 호출 main.rs:168·:178 · `UpgradeableLoaderState::ProgramData {` :880·:992 — `slot` 폐기 · ELF 해시 **0**(워드바운드 재실측 — 앞선 `elf` 7매치는 `self` 오탐) · `KEEPER_BINARY_SHA256` 5(utils.rs) |
+| **PT-BLACK-1213-01 — 가격 편차 게이트 leg 비대칭**(캐리) | MEDIUM | `validate_spot_vs_twap` 호출 사이트 **1곳**(:997 mint) · redeem은 `degraded_redeem_vaults < 4`(:1255) |
+| **☐278 — 벌칙-귀속**(캐리) | ⚠️ | `let _ = reason;` **:632** · `AgentStatus::Active` 독자 :4212(비테스트 마지막) |
+| **A223 — 선징수-후환급 부호 변환 × 상대 토큰 no-op 성공**(신규 렌즈) | ✅ **NOT ACTIVE(구조적)** | 부호 평면 부재: `as i64|as i32|as i128|i64::from` **0** · 캐스트 3곳(`:3585`·`:3775`·`:3801`) 전부 `.min(SCALE as u128) as u64` 클램프-후 축소 · `max_*` 5개(`:908`·`:1537`·`:2652`·`:2653`·`:2756`) 전부 u64 · `checked_*` 49 · `wrapping_*` 0 · 선징수-후환급 패턴 부재(mint 정확 징수·수수료는 산출물 차감 :1028 · redeem 정확 소각 :1360-1370) · 상대 토큰 = 레거시 SPL 핀 ×2(:2331·:2401). **LATENT**: Token-2022 전송 훅 · `max_*` 부호형화 · 「최대치 선징수-차액 환급」 오더 도입 |
+| **RUSTSEC-2026-0673 — 검증 실패가 유효값을 에러에 싣는다**(신규 렌즈) | ✅ 방어됨(**시험 미결속 → ☐357**) | keeper 비테스트 코드 `bail!/anyhow!/warn!/error!/ensure!/context!` + `{}` + `expected|actual|computed|got|want` 동반 **0** · `format!` 에 `hash|secret|hmac|nonce|seed|to_bytes` **0** · `verify_keypair_integrity` 실패 메시지 pubkey만(utils.rs:710) — `observed`(:707)·`expected`(:704) digest 미출력 |
+| **RUSTSEC-2026-0674 — 경로 검사→재개방 TOCTOU**(신규 렌즈) | ✅ unix / **LATENT 비-unix** + 11-28 MEDIUM 수렴 | `load_keypair_secure`(utils.rs:341-353): 경로 정책(:355) → `open_keypair_file` → **fd 기준** `validate_keypair_file_security`(:344·`:396 file.metadata()`) → 같은 핸들 `read_to_end`(:442-447) · unix = `libc::O_NOFOLLOW | O_CLOEXEC` **원자 개방**(:376) · **`symlink_metadata → File::open` 순차 패턴은 `#[cfg(not(unix))]` 폴백(:381-393)에 잔존** · 핀(:673-685)은 로드된 바이트 기준 → 로드 전 교체 통과(기존 MEDIUM) |
+| **RUSTSEC-2026-0675 — ecdsa P-521 prehash 비트-윈도우** | 전량 트리 밖 | 양 록 `ecdsa` **0**(`signature 1.6.4` 트레이트만 — 양성 재확인: serde_json 1.0.149 스윕 정상) · lib.rs `ecdsa|p521|secp256k1|k256|p256|curve25519|ed25519|rsa` **0** |
+| **RUSTSEC-2026-0676 — s2n-quic QUIC 자원 고갈** | 전량 트리 밖(B83 족 좌표) | 양 록·keeper `Cargo.toml` `s2n|quinn` **0** — 키퍼는 RPC 클라이언트, TPU/QUIC 평면 부재. B83(quinn-proto 0.11.13 HIGH)의 QUIC 족 2번째 좌표 |
+| **Bebop — MM 서명 결함(RCA 미공개)** | WATCH → **HERMES-H1 수렴** | 어떤 검사가 실패했는지 미공개(OAK 명시) → named 금지 · 범용 통제문(서명이 maker·taker·수량·nonce·만료 전부 결속) = HERMES-H1 축 |
+| **IOTA EVM — 크로스체인 USDT(RCA 미공개)** | WATCH · 평면 **NOT ACTIVE(구조적)** | lib.rs `wormhole|bridge|cross_chain|cctp|layerzero|axelar` **0매치** |
+| **agave #17066/#17064 — 방어-한계 상향**(unstaked 연결 3000→4000 · unstaked TPS 400→1000) | **NOT ACTIVE(구조적)** · 레드 큐 | TPU streamer 부재 · A217과 같은 통제 평면의 반대 방향(디폴트 완화) |
+| **agave #17404 — direct-io `read_limit` 너머 노출** | N/A | 키퍼 파일 읽기에 `read_limit` 개념 부재(`read_to_end` :444 등) — 각주 |
+| **록-핀 드리프트**(캐리) | ⚠️ 부분방어 | quinn-proto 0.11.13(upstream 0.11.19) · rustls 0.21.12/0.23.36(0.23.49) · openssl 0.10.75(0.10.82) · tokio 1.49.0 · anchor-lang 0.31.1(**patch-unreleased 33연착**) · serde_json 1.0.149 LATENT |
+
+**신규 CRITICAL/HIGH: 0** — 금일 판정 전량 기존 캐리(A6 CRITICAL day 129 · A10/HERMES-H1/B83 HIGH · A212 경제 HIGH · B45/☐182/☐205/☐206 부분방어). 신규 렌즈 6개가 새 미아를 만들지 않음(A223·0673 구조적 ✅ · 0674 기존 MEDIUM 수렴 · Bebop HERMES-H1 수렴 · 0675/0676 트리 밖).
+
+**블루팀 지시(우선순위 — 기존 캐리 유지 + 신규 2항)**:
+1. **[CRITICAL·day 129] A6**: `:2395`에 `mint::authority = protocol_state` 대칭 핀 · `user_mstb_ata.mint == mstb_mint.key()` require · `ProtocolState.mstb_mint: Pubkey` 영구 필드.
+2. **[HIGH·day 129] A10**: burn 헬퍼에 민트-ATA 결속 검사 추가(전달받은 민트가 아닌 상태에 저장된 민트 기준).
+3. **[HIGH·day 129] HERMES-H1**: `HermesPostedUpdate`에 `posted_price_account: Pubkey` 추가 + 서명 다이제스트에 **소비자가 읽는 전 필드 결속** 확인(Bebop 통제문 — 필드 1개라도 다이제스트 밖이면 그 필드는 무결성 밖).
+4. **[MEDIUM·신규 ☐357] 검증-실패 경로 산출물 결속**: (a) keeper 검증 함수 실패 가지의 에러/로그 인자 식별자 열거 + 비공개 유도값(digest·hash·hmac·nonce·seed) **원천 금지 목록** 정적 게이트(현재 0매치를 테스트로 동결) (b) 에러 타입 `#[derive(Debug)]` 구조체의 비교-대상 필드 전수 (c) 트리거 = 새 검증 함수·에러 필드 추가·로그 레벨 상향.
+5. **[MEDIUM·신규 ☐358] 선징수-후환급·부호형·토큰-의미 결속**: (a) 캐스트 전수를 클램프-후 축소 형태만 허용하는 테스트(현재 3곳) (b) `max_*`/`min_*` 파라미터 u64 결속 테스트 (c) 「최대치 선징수-차액 환급」 오더 유형 도입 시 설계 계약 3조(풀 측 상한 클램프 · `checked_sub`+양수 · **토큰-의미 패리티 시험** — 표준 SPL이 거부하는 입력에 래퍼·훅도 `Err`) (d) Token-2022/전송 훅은 (c)③ + `token::ID` 핀 대체를 먼저.
+6. **[LOW·0674] 비-unix 폴백 정리**: `open_keypair_file`의 `#[cfg(not(unix))]` 가지(:381-393)에 **열린 fd 재검증**(이미 `validate_keypair_file_security`가 수행 — 폴백 경로에서도 호출됨을 테스트로 결속) 또는 **컴파일 거부**(`compile_error!` — 키퍼는 unix 전용이면 폴백 자체를 제거). unix 경로 `O_NOFOLLOW|O_CLOEXEC`(:376)는 **변경 금지**(TOCTOU 봉쇄의 전부).
+7. **[기존 MEDIUM 캐리] 11-28 핀**: `pin_keypair_integrity`가 로드된 바이트 기준 → 파일-단 위 변조는 못 잡음 — 로드 전 파일 해시를 신뢰 앵커(env/설정)와 대조하는 **재유도 검증** 추가 시 ⚠️→✅ 갱신.
+8. **[기존] B45/PT-1214-01·PT-1213-01·☐278·A212·B83·☐182/☐205/☐206·serde_json `cargo update -p serde_json ≥1.0.157`** — 전일 지시 승계(변경 0).
+
+- Source: `microstable/solana/programs/microstable/src/lib.rs`(:63-64·:908·:997·:1025-1028·:1255·:1353-1369·:1376-1401·:1537·:2318-2322·:2393-2398·:2652-2653·:2756·:3585·:3775·:3801·:4210-4213) · `microstable/solana/keeper/src/utils.rs`(:341-353·:355-362·:375-402·:442-447·:673-717·:880·:992) · `hermes.rs:61-69` · `main.rs:168-179` · `microstable/docs/index.html` · `microstable/Cargo.lock` + `microstable/solana/Cargo.lock`(양 록) · 어드바이저리 본문 raw.githubusercontent.com/rustsec/advisory-db (0673·0674·0675·0676) · agave #17066/#17064/#17404/#17415 커밋 API · https://lumenloop.com/news/ultra-token-aquarius-post-mortem-december-6-incident · https://onchainattack.org/document/examples/2026-12-bebop-settlement-contract-signature-validation-market-maker-drain/ · https://tree.news/news/update-on-iota-evm-following-the-security-incident-on-iota-evm-on-december-6-g6nlgkj12b1a · https://api.llama.fi/hacks · https://hacked.slowmist.io/en/
