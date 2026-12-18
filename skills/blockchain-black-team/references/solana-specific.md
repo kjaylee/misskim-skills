@@ -3734,3 +3734,41 @@ Solana 특화 함의: 프로그램 셧다운 시 (a) 잔여 잔고를 사전 정
 377. ☐ 휴면/폐기 표면 잔여 이관: 정산·클레임·인출 계열 인스트럭션이 「잔고 클리어」(전액 소각/전액 지급/이관 금지)를
       강제하는가 + 셧다운·비활성화 이후 계정 생성이 무허가로 남는가 + 죽은 표면의 잔여가 회전 시점에 선택 가능한가.
 
+## Unattended Worker Death by Allocator-Budget-Exceeding Input (A235, agave issue #17441 + #17487 + #17508[블랙 12-19 레드 큐 인계] · issue 2026-12-15T08:20:59Z · #17487 merged 12-16T21:44:28Z · #17508 merged 12-18T17:11:26Z · stable 백포트 #17558 open · master 수정 착지)
+
+**Mechanism(3단)**:
+1. **섭취-시점 미강제**: 외부 스케줄러가 프로토콜-합법 배치(≤64 txs)를 보내면 validate_message가 수용하고, check_worker가 응답 영역을 **나중에** 할당한다(64×96B=6,144B). 할당은 사용-시점에 일어나므로 섭취 시점에는 예산 초과가 보이지 않는다.
+2. **할당자-버전 종속 예산**: rts-alloc 5.1.0의 최대 크기 클래스 = 4,096B → 할당 None → `ExternalCheckWorkerError::AllocationFailure` → run() 전파 → 스레드가 로그 1줄 남기고 **종료 — 재시작 0 · 스케줄러 통지 0 · 배치 무응답**. master(rts-alloc 6.0, 8,192B)에서는 같은 입력이 정상 — **같은 프로토콜-합법 입력이 채널에 따라 치명/양성**. #17508 확장: tx당 resolved ALT pubkeys 255×32=8,160B도 같은 평면(4.5에서만 초과).
+3. **무감독 사망의 누적**: 43~64 tx 배치를 몇 번만 보내면 체크 워커가 전부 소진(42×96=4,032가 최대 동작 배치) — 밸리데이터는 살아 있지만 외부-스케줄러 파이프라인은 조용히 죽는다(가용성·무 크래시).
+
+**공격 시나리오(PoC)**: `--enable-scheduler-bindings` 밸리데이터에 43~64 tx 체크 배치를 3~4회 전송 → 전 체크 워커 사망 · 확장: resolved 주소 128~255개 v0 tx → master 기반 검증자 착륙·4.5 기반 검증자 할당 실패(롤아웃 혼합 플릿에서 착륙-비대칭).
+
+**Microstable risk**: keeper 폴-기반(뱅킹-스테이지·외부 스케줄러·ALT 해석·rts_alloc 전부 0 — 11패턴 grep 실측) → NOT ACTIVE. 위험은 (a) 키퍼가 배치-워커/스레드-풀을 채택하고 (b) rts-alloc류 크기-클래스 할당자를 채택하고 (c) 워커의 할당-실패 경로가 재시작·통지 없이 exit할 때 활성.
+
+**수렴(quirk 16)**: 72h 내 5멤버(이슈 1 + PR 3 + draft 1)가 같은 불변식 「할당 예산은 섭취-시점에 강제」 — #17561이 자원-회계 축(allocated bytes 미페이싱·미우선순위)까지 확장.
+
+**생산 도달성**: jito-solana #1629가 BAM 배치·레거시 번들·TPU·투표 스케줄링을 외부 프로세스로 이동(공개 검색 좌표) → 취약 평면은 가설이 아니라 배치된 스택.
+
+**Sources**: agave issue #17441(실패 모드 산문 본문 직독) · pulls/{17487,17508}(patch-diff diff 직독) · pulls/{17488 draft,17558 backport,17561 open} · commits(637c39d8 #17476 · c945db68 #17508) · modu 검색(jito-solana #1629)
+
+## Seed-Path Truncation at Method-Call Boundary (A236, Anchor #5448 · open 2026-12-18T16:04:22Z · lang/syn/src/idl/accounts.rs +119/-5 · 회귀 테스트 동반)
+
+**Mechanism**: `SeedPath::new`가 `()`를 포함한 첫 경로 성분에서 멈춘다 — `base.load()?.base_data_key.as_ref()` 시드가 IDL에 **계정 주소**(`path: "base"`)로 기록. TS accounts-resolver 같은 IDL-구동 PDA 유도 클라이언트는 **프로그램이 검사하는 주소와 다른 주소**를 계산한다(온체인 seeds 검사 = `base.base_data_key` — 본문: "compute a different address than the one the program checks. The on-chain seeds check is not affected."). 절단 술어는 `.key()`(시드=주소)에서 우연히 정확하지만 `.load()?.필드`(시드=필드 값)에서는 틀리다 — 온체인에는 보이지 않고 IDL-구동 도구에서만 발현하는 주소 분열.
+
+**공격 시나리오**: IDL로 PDA를 유도하는 통합(계정 리졸버·생성 클라이언트)에서 프로그램-체크 PDA ≠ 클라이언트 PDA — 클라이언트는 프로그램이 통제하는 PDA가 아닌 주소로 서명·전송 → 통합이 조용히 잘못된 주소에 쓰거나 실패. 두 층이 서로 다른 주소를 '정준 PDA'로 삼는 분열 자체가 공격 표면.
+
+**Microstable risk**: 시드 68곳 중 `.load()?` 형태 **0**(정적 프리픽스·`X.key().as_ref()`[절단=주소=정확]·Pubkey 인자 `as_ref()`) · TS 3파일 직접 `findProgramAddressSync`(7/7/8) → NOT ACTIVE. 위험은 IDL-구동 계정 리졸버(codama/client-gen) 채택 + AccountLoader 필드 시드 도입 시. 핀 0.31.1은 절단 동작 보유(수정 open).
+
+**족(A164→A197→A219→#5448)**: 전부 IDL 변환층의 '기억된 경계 휴리스틱' — 타입 열거 갭 → 컨테이너 크기-접두사 → const-제네릭 이름 맹목 → 메서드-호출 경계 절단. 각각 변환층의 다른 위치, 같은 축(IDL ≠ 온체인 유발).
+
+**Sources**: pulls/5448(body + files patch 직독) · 회귀 테스트 `Can resolve seeds from zero-copy account fields`
+
+## Solana-Specific Defense Checklist Update (2026-12-19 — A235 할당-예산 섭취 강제 + A236 시드-경로 결속)
+
+**A235 배움**: 나중에 할당할 영역의 크기는 섭취 시점에 계산 가능하다 — "일단 받고 나중에 할당 실패"는 프로토콜-합법 입력으로 도달 가능한 가용성 결함이다. 할당자의 최대 크기 클래스는 **릴리스 채널마다 다르므로** 같은 입력의 유효성이 채널의 함수다. 워커 스레드의 죽음은 크래시가 아니며, 재시작·통지가 없으면 조용한 파이프라인 사망이다.
+
+**A236 배움**: IDL의 시드 경로는 온체인 검사와 **별도의 구현**이다 — 변환층의 경계 휴리스틱(첫 `()` 성분에서 정지)이 틀리면 클라이언트가 다른 주소를 유도한다. 시드가 `.key()`면 우연히 맞고 `.load()?.필드`면 틀린다.
+
+378. ☐ 배치-워커 할당-예산 결속(A235 대응): 키퍼·데몬이 배치-워커/스레드-풀을 채택하는 순간 — ① 배치 수용 전 `(배치 수 × 응답 레코드 크기)`이 대상 할당자 최대 크기 클래스 이하임을 **섭취-시점** 검증(사용-시점 할당 실패 도달 금지) ② 워커의 어떤 Err 경로도 `exit`하지 않고 재시작·상위 통지가 강제되는지 결속 테스트(무감독 스레드 사망 금지) ③ 할당-바이트가 페이싱·우선순위 자원에 포함되는지(#17561 축).
+379. ☐ IDL-시드 경로 결속(A236 대응): IDL-구동 PDA 유도(계정 리졸버·생성 클라이언트)를 채택하는 순간 — ① 시드 표현식이 `.key()`/`.as_ref()`(주소)만 사용하는지 전수 목록화(`.load()?` 시드 도입 금지 또는 결합 테스트) ② TS 리졸버가 유도한 PDA == 온체인 seeds 검사 주소 결합 테스트(#5448의 `Can resolve seeds from zero-copy account fields` 회귀 테스트 패턴) ③ 0.31.1 핀은 절단 동작 보유 — IDL 리졸버 채택 시 A197/A219/A236 3개 동시 평가.
+
