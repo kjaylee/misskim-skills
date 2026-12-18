@@ -4228,3 +4228,33 @@ Sources: 매트릭스 2026-12-09 배치 Sources와 동일 + 로컬 실측(lib.rs
 11. **[의존성]**: `cargo update -p serde_json`(≥1.0.157) · quinn-proto ≥0.11.19 · openssl ≥0.10.82 · rustls ≥0.23.49 · anchor-lang 패치 릴리스 시 즉시(35일째 미출시).
 
 **Sources**: https://revoke.cash/exploits/pooltogether · https://tozvan.com/hacks/pooltogether-usdc-theft-proxy-upgrade · https://www.tokenpost.com/news/technology/76469 · https://www.dymension.xyz/incidents/2026-12-14-hub-exploit/ · https://github.com/dymensionxyz/dymension/pull/2048 · https://www.theblock.co/news/ecosystems/2026-12-16-initia-hit-with-3-5-million-exploit-third-attack-in-less-two-months-455821 · https://github.com/initia-labs/audits/blob/main/initia_infra_exploit_post_mortem_261215.pdf · https://github.com/omnipair/omnipair-rs/pull/94 · https://github.com/omnipair/omnipair-rs/commit/f16153b9725e54b3d7370f901c98d9b8e9ce270f · https://www.tokenpost.com/news/technology/76516 · https://static.rdintel.com/cve/CVE-2026-84996 · https://registry.npmjs.org/@across-protocol/sdk · https://www.halborn.com/blog/post/explained-the-hylo-hack-december-2026 · https://www.fhenix.io/blog/detailed-report-cofhes-input-verifier-attack-december-9-2026 · https://redflagsonchain.com/incident/dl-2026-12-13-choice-exchange-clmm · https://hacked.slowmist.io/ · https://api.github.com/repos/rustsec/advisory-db/commits?since=2026-12-15T18:00:00Z · https://api.github.com/repos/coral-xyz/anchor/releases · https://crates.io/api/v1/crates/quinn-proto
+
+## 2026-12-19 — 일일 점검 (A6 day 133 — 코드 133일째 불변 · lib.rs 161,059B mtime 2026-02-28 13:21:13 · HEAD `23c0163` · dirty 40 · keeper utils.rs 65,302B mtime 2026-02-28 12:45:52 · keeper/Cargo.lock 부재 day 40 · 12-18 = day 132 결번)
+
+**신규 렌즈 2(A233 VM-레벨 서명자 위조 · A234 휴면-표면 정산-잔여 이관) + CosmicSignature 타이머 렌즈 전수 대입. 신규 CRITICAL/HIGH 코드 발견 0.**
+
+| 벡터 | 판정 | 근거(직독) |
+|---|---|---|
+| A6 핀 비대칭 | ❌ CRITICAL day 133 캐리 | :2320 `#[account(mut, mint::authority = protocol_state)]` vs :2395 `#[account(mut)]` 재실측 · `mint::authority` 핀 전체 **1** · `user_mstb_ata.mint == mstb_mint` 비교 **0** · `ProtocolState.mstb_mint: Pubkey` 필드 **0** — 3요소 불변 |
+| A10 burn authority | ❌ HIGH 캐리 | burn CPI 구간(:1351-1370) `authority: ctx.accounts.user.to_account_info(),` 재실측 |
+| HERMES-H1 | ❌ HIGH 캐리 | hermes.rs `posted_price_account` **0** · pub 필드 정규식 계수 8(앞 4,000B 인접 구조체 포함 — 12-16 좌표계 7핀 캐리 유지, 계수 방법 차이 명시) |
+| A212 환전 비-역변환 | ⚠️ 부분방어(경제 HIGH) 캐리 | mint 정적 `cr_target` 19사이트 · redeem 지급 = `preview_redeem_from_vault(vault_*.total_deposits, supply_before, payout_discount)` **:1378-1400** 좌표 재확인 · CR 상한 패턴(live_cr/current_cr/cr_upper) **0** |
+| **A233 렌즈** (서명자 위조/역직렬화 타입 컨퓨전) | ✅ NOT ACTIVE(구조적) | unchecked 역직렬화 0(lib `try_from_slice_unchecked`/`deserialize_unchecked`/`from_slice_unchecked` 0 · keeper 3종 0) · **UncheckedAccount 11사이트 전수 열거**: ①MigrateLegacyState 6(:2100-2120) — **prod #[program] 디스패치 :268-269·cfg 게이트 0**이나 `require_keys_eq!(authority, TRUSTED_INITIALIZER)` **:272-276** + `validate_keeper_set` :277 게이트 → 키-탈취 족 수렴(A9/B15/퍼플 PT-ARCH-1216-01 「5권한 1키」에 7번째 하위-패싯: 초기화 표면의 unchecked-재주입) ②DevnetForceReinit 2(:2618-2621) — `#[cfg(devnet-admin)]` 이중 컴파일 캐리 ③pyth_price_account 3(:2269/:3147/:3219) — `require_keys_eq!(pyth_price_account.key(), vault.pyth_price_feed)` **:3158-3162** + `read_pyth_price_update(…, allowed_authorities)` :3165 핀. Signer 원시타입 구조 → VM-레벨 위조 원천 부재 |
+| **A234 렌즈** (정산-잔여 이관) | ✅ NOT ACTIVE(구조적) | `settle`/`refund` **0**(lib·keeper) · `claim` 22 = stake 클레임 전용(12-02 A200 판정 — 에스크로 lamports 실측·원자적 정리 :665 캐리) · `close_account` **0** → 폐쇄-계정 재생성 표면 부재 · burn은 전액 소각 · redeem fee는 A212로 수렴(신규 미아 아님) |
+| **CosmicSignature 타이머 렌즈** | ✅ NOT ACTIVE(구조적) | 만료 필드 전부 슬롯 재-앵커(`pending_rebalance_expiry = slot.saturating_add(valid_for_slots)` :1529 · `manual_oracle_mode_expiry_slot`) · `extend` 5사이트는 회로차단기 상태 enum(`BreakerStatus::ExtendedActive`) — 타이머-연장-미재앵커 패턴 부재 |
+| D34 wasmtime 0691-0693 | ✅ 트리 밖 | 양 록 `wasmtime`·`winch`·`cranelift` **0**(단일-크레이트 직접 파싱 양성 재확인) |
+| D33 악성 5+i_triangle | ✅ 트리 밖 | `crate-seal`·`warm-cache`·`numkeys-*`·`i_triangle` 양 록 0 |
+| 록 핀 | 유지 | quinn-proto **0.11.13**(solana 록, upstream 0.11.19) · rustls **0.23.36**(vs 0.23.49) · tokio **1.49.0** · openssl **0.10.75**(vs 0.10.82) · anchor-lang **0.31.1** 양 록 · **serde_json 1.0.149 양 록 = LATENT LOW 캐리**(∈[1.0.131, 1.0.157) · keeper 6파일 typed 파싱 — `cargo update -p serde_json` ≥1.0.157 지시 유지) |
+| ☐278 벌칙 평면 | 캐리 | `let _ = reason;`(:632) 재실측 ✓ · 슬래시 `emit!` 0 |
+| PT-BLACK-1214-01 | ⚠️ MEDIUM 캐리 | `UpgradeableLoaderState::ProgramData { upgrade_authority_address, .. }` 슬롯 폐기 재실측 ✓ · ELF 워드바운드 0(12-15 교훈: `\belf\b` 재측정 — `self` 오탐 제거) |
+| Dashboard | ✅ | docs/index.html 30,438B · 외부 script src **0** · innerHTML/document.write/eval **0** |
+
+**블루팀 지시(누적 유지 + 1 신규)**:
+1. (유지) A6 3종: `:2395` 대칭 핀 + ATA-민트 constraint + `ProtocolState.mstb_mint: Pubkey` 영구 필드.
+2. (유지) A10: burn CPI authority를 프로그램 PDA 서명으로.
+3. (유지) HERMES-H1: `posted_price_account` 필드 추가.
+4. (유지) A212: redeem CR 상한 + mint 분모 `max(cr_target, live_CR)` + fee accumulator 분리.
+5. (유지) serde_json `cargo update -p serde_json` ≥1.0.157.
+6. (신규·MEDIUM) PT-ARCH-1216-01 확장 — TRUSTED_INITIALIZER 단일 키가 `migrate_legacy_state`의 unchecked-6계정 초기화 표면까지 여는 것을 명시: 초기화·마이그레이션 계열에도 키-탈취 가정 하의 임의-주소 재주입 방지(멀티시그 게이트 또는 원-타임 플래그 + 주소 화이트리스트).
+
+**Sources**: radar 18/17/16-dec brief JSON · SlowMist 26,549B 스냅샷 · RustSec advisory-db 본문 7건 · microstable lib.rs/keeper/utils.rs/hermes.rs 직독(161,059B mtime 2026-02-28 불변) · 양 Cargo.lock 직접 파싱.
