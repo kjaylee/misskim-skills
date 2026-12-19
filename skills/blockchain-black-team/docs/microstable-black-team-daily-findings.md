@@ -4258,3 +4258,31 @@ Sources: 매트릭스 2026-12-09 배치 Sources와 동일 + 로컬 실측(lib.rs
 6. (신규·MEDIUM) PT-ARCH-1216-01 확장 — TRUSTED_INITIALIZER 단일 키가 `migrate_legacy_state`의 unchecked-6계정 초기화 표면까지 여는 것을 명시: 초기화·마이그레이션 계열에도 키-탈취 가정 하의 임의-주소 재주입 방지(멀티시그 게이트 또는 원-타임 플래그 + 주소 화이트리스트).
 
 **Sources**: radar 18/17/16-dec brief JSON · SlowMist 26,549B 스냅샷 · RustSec advisory-db 본문 7건 · microstable lib.rs/keeper/utils.rs/hermes.rs 직독(161,059B mtime 2026-02-28 불변) · 양 Cargo.lock 직접 파싱.
+
+## 2026-12-20 — 일일 점검 (A6 day 134 — 코드 134일째 불변 · lib.rs 161,059B mtime 2026-02-28 13:21:13 · HEAD `23c0163` · dirty 40 · keeper utils.rs 65,302B mtime 2026-02-28 12:45:52 · keeper/Cargo.lock 부재 day 41)
+
+**신규 렌즈 4(금일 named A237 갈라·A238 EVAA·A239 Panoptic·A240 Auric 전수 대입) + 신규 MEDIUM 1건.**
+
+| 벡터 | 판정 | 근거(실측) |
+|---|---|---|
+| A6 | ❌ CRITICAL day 134 캐리 | :2320 `#[account(mut, mint::authority = protocol_state)]` vs :2395 bare `#[account(mut)]` 재실측 · **ProtocolState 구조 블록(34행) 내 mstb_mint 필드 0매치 스코프 재실측**(전수 정규식 2히트는 ctx 계정 — 오탐 정정) · mint::authority 핀 정확히 1 · ATA-민트 비교 0 |
+| A10 | ⚠️ HIGH 캐리 | burn CPI `authority: ctx.accounts.user.to_account_info()` **:1366**(좌표 정밀화 — 구기재 :1353-1369 구간 내) |
+| HERMES-H1 | ⚠️ HIGH 캐리 | `HermesPostedUpdate` pub 필드 7 · `posted_price_account` 0 |
+| A212 | ⚠️ 경제 HIGH 캐리 | redeem leg `preview_redeem_from_vault(total_deposits, …, supply_before)` :1378-1401 재확인 · CR 상한 패턴 0 · cr_target 19사이트 |
+| **PT-BLACK-1220-01 (신규 MEDIUM)** | ⚠️ 부분방어 — **A237 킬스위치 렌즈** | `recover_circuit_breaker` **:1761** = `require_keeper_quorum` 2-of-3 + `!emergency_shutdown` + **타임락 0** → 차단기 복구 권한이 자금/회전 경로와 **동일 쿼럼**(Gala A237 「정지 장치가 침해 권한과 동일하면 킬스위치는 공격자에게도 열려 있다」 유사 축). 회전(:1895-1929)은 `KEEPER_ROTATION_DELAY_SLOTS=100`(:133) 타임락이 있으나 **복구는 무타임락** — 침해 쿼럼이 차단기를 즉시 원복 가능. ☐381 권고(복구 타임락/권한 분리) 미적용 상태 |
+| A238 렌즈 | ✅ NOT ACTIVE(구조적) | EVAA 풀-합계 vs 서브계정 비동기화 패턴 부재: `usd_balance` 쓰기 2사이트(:1192 입금 checked_add · :1465 상환 checked_sub)가 **각각 동일 인스트럭션에서 total_supply 원자적 checked 갱신**(:1201 · :1470-1475)과 동행 — 별도 정산/셋틀 경로 없음 |
+| A239 렌즈 | ✅ NOT ACTIVE(구조적) | Panoptic 추정-누적기 패턴 부재: `estimat|accumul` **0매치** — 지급 분모 = 동일 ix의 실측 vault reads(:1378-1401) 단일 진실원. unchecked cast 27(A223 캐리 — 클램프-후 축소 형태 유지) |
+| A240 렌즈 | ✅ NOT ACTIVE(구조적) | Auric 재초기화 패턴 봉인: `initialize` **:149** = `require_keys_eq!(authority, TRUSTED_INITIALIZER)` + `validate_keeper_set`(2-of-3, FIX HI-04) + keeper_set 멤버십 요구 · `devnet_force_reinit` :2010 cfg(devnet-admin) 이중 컴파일 — 키 없는 권한 자기-부여 경로 0(키-탈취 족 8번째 하위-패싯 확인) |
+| RustSec 0694 | ✅ 트리 밖 | `ws_stream_tungstenite` 양 록 0매치 · 키퍼 ws 스택 = **tokio-tungstenite 0.20.1(solana lock)** — 본 크레이트 아님(무데이터 프레임 재귀 DoS 패턴은 여전히 감시 항목) |
+| 록 핀 | 캐리+드리프트 | quinn-proto 0.11.13(up 0.11.19) · rustls 0.21.12+0.23.36(up 0.23.49) · tokio 1.49.0 · openssl 0.10.75(**up 0.10.83 — 드리프트 확대**) · anchor-lang 0.31.1(patch-unreleased 38) · serde_json 1.0.149(**upstream 1.0.157 도달**) |
+| ☐278 | 캐리 | :632 `let _ = reason;` · slash 구간 emit 0 · 쿼럼 2-of-3 · 관측-실패 require 0 유지 |
+| PT-BLACK-1214-01 | 캐리 | :880-883 `..` slot 폐기 · ELF wordbound 0 · main.rs 배선 재실측(`verify_program_deployed` + `verify_upgrade_authority_immutable` 주/보조 RPC) · 자기-증명(KEEPER_BINARY_SHA256 5 · EMBEDDED_CARGO_LOCK_SHA256 2) vs 대상-증명 0 |
+| 기타 | 캐리 | OnceLock 무시 :670 LOW · serde_json LATENT LOW · 대시보드 30,438B 전부 0(innerHTML/document.write/eval/fetch/외부 script src) |
+
+**블루팀 지시(신규 1 + 유지 3):**
+1. **PT-BLACK-1220-01**: `recover_circuit_breaker`(:1761)에 복구 타임락 추가 — 트리거 후 최소 대기 슬롯(회전 타임락 100슬롯과 정합) 또는 복구 전용 지연 파라미터. 근거: Gala A237 — 정지 장치 복구 권한이 침해 권한과 동일하면 킬스위치가 공격자에게도 열린다.
+2. serde_json: `cargo update -p serde_json` (≥1.0.157 — upstream 도달, LATENT 해소).
+3. PT-BLACK-1214-01: programdata `slot` 대조 + 대상 ELF 해시 검증(대상-증명) 추가 — 기존 지시 유지.
+4. A6(:2395 핀)·A10(:1366 authority)·HERMES-H1(posted_price_account)·A212(CR 상한/fee accumulator 분리) 기존 지시 유지.
+
+**승계(다음 실행)**: black **264** · 다음 named **A241** · 다음 ☐**382** · A6 12-21 = **day 135** · keeper lock 부재 day 42 · patch-unreleased 39 예상 · WATCH 재판정: Initia(RCA 재확인) · Lavarage · Choice v1 · OmniPair · Menese/Ammalgam · across CVE(저장소 공개) · **PT-BLACK-1220-01 블루팀 반영 여부**. Sources: api.github.com · raw rustsec · crates.io · lib.rs/keeper 직독.
