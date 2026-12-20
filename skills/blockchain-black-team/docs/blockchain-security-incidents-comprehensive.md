@@ -1530,3 +1530,10 @@ GitHub 이슈 소셜 엔지니어링으로 악성 Super App 팩토리 **등록 �
 - 2026-12-19 04:07–05:30Z — **EVAA(TON)**: 풀-합계 vs 서브계정 원장 비동기화(tsTON 회계) → 100 tsTON(~$90)→$1.21M 담보 인플레이션 드레인 · **공식 포스트모텐 X 13:53 UTC** · [DDD 정리](https://defi-due-diligence.com/news/evaa-protocol-security-incident-frozen/)
 - 2026-12-17 02:33Z — **Flex ysyBOLD/USDC**: exit-router 미검증으로 큐레이터 볼트 버퍼 우회 리딤 — 차입자 0.64%(\$1,180.53) 부담·탈취 아님 · [공식 라이트-up](https://hackmd.io/@vaultsNG/BkohSbW-7l)
 - 2026-12-19 — RUSTSEC-2026-0694 `ws_stream_tungstenite`(무데이터 프레임 재귀 DoS, ≥0.15.1 패치) — Microstable 양 록 트리 밖.
+
+## 2026-12-21 (blackteam) — 백필 회복 2 + 재판정 4
+
+- **2026-12-19T16:31Z — PG2 (Pretty Girl 2) 배포 키 탈취 → LP 유동성 전량 인출**: 침해자가 배포 키로 LP 풀 유동성 전량 인출(렌딩 풀·기타 자금 무영향). 공시 12-20T05:09Z(프로젝트 X). 사후: 전 컨트랙트 관리권 멀티시그 이관 + 새 토큰 컨트랙트 1:1 스냅샷 마이그레이션(유출 후 구매자 제외). 출처: theweatherreport.ai/incidents/2026-12-20-pretty-girl-2 · rektradar 20-dec 카드. → B15 live-authority 축 강화(매트릭스 12-21 배치 1번).
+- **2026-12-14 — Lavarage(Solana) 가격 서명 키 서버 침해 → 위조 가격 대출 ~$260K(공식 RCA 12-19T20:39Z)**: 내부 배포 도구 취약점 → 가격 서명 키 보관 서버 침투 → 위조 가격 제출 → 담보 과대 평가 → 과소담보 대출 수리 → SOL·USDC 풀 렌딩 사이드 인출(~3,352 SOL + 72,403 USDC). 온체인 컨트랙트는 설계대로 작동(렌딩·리스크·청산 로직 무결함). 손실 대부분 = 팀 자기 지분(SOL 풀 53%·USDC 풀 72%). 출처: chaincatcher.com/en/article/2314259 · en.theblockbeats.news/flash/383754 · tokenpost.com/news/technology/78815. → A3 족 강화 + WATCH 해제(매트릭스 12-21 배치 2번).
+- **WATCH 재판정**: Choice v1 CLMM(Injective) RCA 미발행 유지 · OmniPair 상환 계획 후속(6개월 락 — 타임라인급) · Initia 12-16 공식 RCA 미발행 유지(audits PDF 0 · 포럼 최신 11-17).
+- **에버그린/재보도 기각**: Base 1783 wstETH 볼트(2026-10-04 재게재) · FlashLoopAdapter $305K(2026-10-02 재게재) · EVAA/Panoptic 후속(The Block 12-19T21:47Z — Panoptic v2.1 출시 3일차·EVAA 업그레이드 12일차 피격 색상) · Gala-Fusionist 연관(자금 추적 후속).

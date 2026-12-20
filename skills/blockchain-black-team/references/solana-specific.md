@@ -3814,3 +3814,13 @@ Gala의 Solana 브리지가 침해된 민트 권한으로 **184.4B GALA를 프�
 382. ☐ (A241 — sbpf #381/#382) 트리가 sbpf 임베더(시뮬레이터·퍼저·VM 호스트)를 채택하면 섭취-시점 엔트리포인트·분기 하한 재검증 유무를 감사한다 — 수정 미머지로 전 채널 결함 보유(임베더 평면) · agave 소비 0 실측(2026-12-20).
 383. ☐ (A242 — Anchor #5451) TS 클라이언트가 `.view()`를 채택하고 동일 프로그램 preInstructions를 조합하면 반환-로그 귀속의 호출-식별 유무를 감사한다 — 핀 0.31.1 취약 라인 보유(수정 open 2026-12-18).
 
+
+## Solana-Specific Defense Checklist Update
+
+### 2026-12-21 — blackteam: 배포-키 상시 권한 잔존(PG2 강화) + 오프체인 가격 서명자 서버 침해(Lavarage RCA 확정)
+
+**How to apply:** (1) 배포·초기화에 쓴 키는 배포 완료 시점에 **스코프를 실측해 폐기/회수한다** — 배포 키가 라이브 자금 경로(LP 인출·민트·업그레이드)에 남아 있으면 그 키의 유출 = 그 경로의 전량 유출(PG2: 배포 키로 LP 전량 인출, 렌딩 풀 무영향 — 권한 스코프의 실측이 공격 범위의 실측). (2) 오프체인 서명자(가격·정산·attestation)의 키는 서명 전용 격리 호스트로 둔다 — 운영 서버의 내부 도구 취약점이 서명 키 침투 경로가 되면 온체인 검증 논리는 정상 작동해도 신뢰 앵커가 깨진다(Lavarage: 컨트랙트 "operated as designed" — 위조 가격 수용, 온체인 결함 아님). (3) 단일 서명자 가격 수용 경로에는 제2 가격원·편차 회로차단기를 붙인다 — 위조 가격이 "범위 내"로 위장하면 범위 게이트만으로는 못 막는다.
+
+**Microstable 실측(2렌즈, 2026-12-21)**: ①PG2 렌즈 — TRUSTED_INITIALIZER 6히트(:149 `initialize` 1회성 초기화 · prod에서 초기화 이후 자금 경로 0 — A240 재봉인 캐리 수렴 · devnet_force_reinit :2010은 #[cfg(devnet-admin)] 이중 컴파일) → **✅(구조적)** · 프로그램 업그레이드 권한은 keeper 기동 게이트(verify_upgrade_authority_immutable :896 · enforce_upgrade_authority_pinning :1003)와 PT-BLACK-1214-01(자기-증명/대상-증명 비대칭)이 감시 중. ②Lavarage 렌즈 — lib.rs ed25519/secp256k1/verify_signature/sig_verify/check_sig **전부 0매치** → 오프체인 시그 기반 데이터 수용 경로 부재, 가격 권한 = 키퍼 tx Signer 2-of-3 쿼럼 + 범위 게이트 + validate_spot_vs_twap → **✅(구조적)** — 단 키퍼 키 2개 동시 유출 시 쿼럼 자체가 통과(A229 잔존 2의 등가 — 감시 유지).
+
+385. ☐ (Lavarage 12-14 RCA — 12-19 공식 발행) 오프체인 서명 기반 데이터(가격·정산·attestation)를 수용하는 경로가 있으면 ①서명자 키의 보관 격리(운영 서버 상주 여부) ②제2 가격원·편차 회로차단기 유무를 감사한다 — Microstable: 오프체인 시그 검증 0매치·키퍼 2-of-3 쿼럼으로 ✅(구조적, 2026-12-21 실측).
