@@ -3824,3 +3824,12 @@ Gala의 Solana 브리지가 침해된 민트 권한으로 **184.4B GALA를 프�
 **Microstable 실측(2렌즈, 2026-12-21)**: ①PG2 렌즈 — TRUSTED_INITIALIZER 6히트(:149 `initialize` 1회성 초기화 · prod에서 초기화 이후 자금 경로 0 — A240 재봉인 캐리 수렴 · devnet_force_reinit :2010은 #[cfg(devnet-admin)] 이중 컴파일) → **✅(구조적)** · 프로그램 업그레이드 권한은 keeper 기동 게이트(verify_upgrade_authority_immutable :896 · enforce_upgrade_authority_pinning :1003)와 PT-BLACK-1214-01(자기-증명/대상-증명 비대칭)이 감시 중. ②Lavarage 렌즈 — lib.rs ed25519/secp256k1/verify_signature/sig_verify/check_sig **전부 0매치** → 오프체인 시그 기반 데이터 수용 경로 부재, 가격 권한 = 키퍼 tx Signer 2-of-3 쿼럼 + 범위 게이트 + validate_spot_vs_twap → **✅(구조적)** — 단 키퍼 키 2개 동시 유출 시 쿼럼 자체가 통과(A229 잔존 2의 등가 — 감시 유지).
 
 385. ☐ (Lavarage 12-14 RCA — 12-19 공식 발행) 오프체인 서명 기반 데이터(가격·정산·attestation)를 수용하는 경로가 있으면 ①서명자 키의 보관 격리(운영 서버 상주 여부) ②제2 가격원·편차 회로차단기 유무를 감사한다 — Microstable: 오프체인 시그 검증 0매치·키퍼 2-of-3 쿼럼으로 ✅(구조적, 2026-12-21 실측).
+## Torn Seed Composition via Concurrent Same-Account Reads (A243, Anchor #5455 + issue #5454 · open 2026-12-20T06:17:27Z · **창 내 생성** · 수정 미머지 = 핀 0.31.1 포함 취약 기전 보유)
+
+**Mechanism**: TS 계정 리졸버가 하나의 PDA 시드 배열을 `Promise.all(seeds.map(toBuffer))`로 병렬 해석하는데, 시드가 같은 계정의 서로 다른 필드를 읽으면 `AccountStore`가 in-flight 로드를 캐시하지 않아(`_cache.has` 개별 검사·인라인 await) 동일 주소 `getAccountInfo` ×2가 발사된다. 두 응답이 서로 다른 스냅샷이면 PDA가 **단일 시점에 존재한 적 없는 필드 조합**(x=첫 응답·y=둘째 응답)에서 유도되고, 유도 주소는 어느 응답과도 매치되지 않는 제3 상태 — 에러 0(fail-wrong). 수정은 pending `Promise`를 주소 키로 선-캐시(in-flight dedup) + 실패/부재 시 소거. 온체인 단일 트랜잭션의 계정 읽기는 원자적이라 클라이언트 리졸버 평면 결함(시드가 계정-필드 참조일 때만 성립).
+**Microstable risk**: **NOT ACTIVE(구조적)** — resolver 플로우 미사용(`resolvePda|accounts-resolver|.pubkeys()` 0매치), TS 시드 5지점 전부 상수, keeper 동시 fetch 0(`join!` 계열 0매치), devnet-e2e `Promise.all`은 전부 이종 주소 병렬. **LATENT**: (a) accounts-resolver 다중-필드 시드를 쓰는 TS 도구/프론트 채택 — 핀 0.31.1이 취약 기전(`:322 Promise.all` + 비중복 store) 보유, (b) keeper가 tokio::join!로 동일 계정 다중 필드 동시 읽기 도입.
+**Sources**: coral-xyz/anchor #5455(diff: accounts-resolver.ts + tests/accounts-resolver.spec.ts +59 회귀) · issues/5454(재현: Base{x,y}, (10,3)/(20,5) → (10,5)) · raw v0.31.1 accounts-resolver.ts(:322/:560).
+
+## Solana-Specific Defense Checklist Update (2026-12-21 — A243 찢어진 조합 + PQ 진입 좌표)
+
+386. ☐ (LATENT) TS 리졸버 다중-필드 시드 채택 감시 — 동일 계정 병렬 읽기의 스냅샷-혼합 PDA(핀 0.31.1 기전 보유 실측). 채택 시: 단일-스냅샷 보증(in-flight dedup) 회귀 테스트 요구 + keeper tokio::join! 동시 다중 필드 읽기 도입 감시.
