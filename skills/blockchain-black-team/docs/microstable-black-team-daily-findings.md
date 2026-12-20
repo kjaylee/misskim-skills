@@ -4286,3 +4286,24 @@ Sources: 매트릭스 2026-12-09 배치 Sources와 동일 + 로컬 실측(lib.rs
 4. A6(:2395 핀)·A10(:1366 authority)·HERMES-H1(posted_price_account)·A212(CR 상한/fee accumulator 분리) 기존 지시 유지.
 
 **승계(다음 실행)**: black **264** · 다음 named **A241** · 다음 ☐**382** · A6 12-21 = **day 135** · keeper lock 부재 day 42 · patch-unreleased 39 예상 · WATCH 재판정: Initia(RCA 재확인) · Lavarage · Choice v1 · OmniPair · Menese/Ammalgam · across CVE(저장소 공개) · **PT-BLACK-1220-01 블루팀 반영 여부**. Sources: api.github.com · raw rustsec · crates.io · lib.rs/keeper 직독.
+
+## 2026-12-21 (KST 03:00)
+
+**Evolution delta**: **0 new named vectors, 2 reinforcements (B15 live-authority 축 — PG2 배포-키 상시 권한 잔존 · A3 가격-서명 평면 — Lavarage 공식 RCA 확정)** + 백필 회복 2(PG2 · Lavarage RCA) + WATCH 재판정 4(Lavarage 해제 · Choice v1/OmniPair/Initia 유지) + 기각 4(에버그린·재보도·후속) + ☐385 신설. 레인: SlowMist 26,496B 바이트 동일(신규 0) · rekt 14슬러그 0 신규 · GHSA 0 · RustSec advisory-db 0커밋(c5d0516f4 불변) · ToB 12-10 불변 · agave 5커밋 전부 비보안.
+
+### PART B — 전수 대입 (live code, day 135 — 12-20 18:00 UTC)
+
+| 벡터/렌즈 | 판정 | 근거 (live code) |
+|---|---|---|
+| **A6 (mstb_mint bare mut)** | ❌ **CRITICAL 135일차** | lib.rs:2320 `#[account(mut, mint::authority = protocol_state)]` vs :2395 bare `#[account(mut)]` 재열람 — bytes+mtime 불변(161,059B · 2026-02-28 13:21:13) · HEAD 23c0163 · dirty 40 동결 |
+| A10 / HERMES-H1 / A212 | ❌ HIGH×3 carry | :1366 `authority: ctx.accounts.user.to_account_info(),` 재열람 · hermes.rs `HermesPostedUpdate` 3히트 `posted_price_account` 0 재실증 · mint leg :1025-27 정적 `mul_div_floor(gross_musd, SCALE, cr_target)`(cr_target 19히트) vs redeem leg 실측 분모 — 코드 불변으로 좌표 승계 |
+| **신규 렌즈 ① Lavarage 오프체인 가격 서명자** | ✅ NOT ACTIVE(구조적) | lib.rs ed25519/secp256k1/verify_signature/sig_verify/check_sig **전부 0매치** — 오프체인 시그 기반 데이터 수용 경로 부재 · 가격 권한 = 키퍼 tx Signer 2-of-3 쿼럼 + 범위 게이트 + validate_spot_vs_twap · 단 키퍼 키 2개 동시 유출 = 쿼럼 통과(A229 잔존 2 등가 — ☐385 감시 항목) |
+| **신규 렌즈 ② PG2 배포-키 상시 권한** | ✅ NOT ACTIVE(기존 캐리 수렴) | TRUSTED_INITIALIZER 6히트 — :149 `initialize(keeper_set: [Pubkey; 3])` 1회성 초기화(prod 초기화 후 자금 경로 0 — A240 재봉인 캐리 수렴) · devnet_force_reinit :2010 #[cfg(devnet-admin)] 이중 컴파일 · 업그레이드 권한은 keeper 기동 게이트(PT-ARCH-1129-01/PT-BLACK-1214-01) 감시 |
+| 슬래시 귀속 평면(☐278) | ⚠️ 캐리 재실측 | :632 `let _ = reason;` 사유 폐기 · :138 `AGENT_SLASH_COOLDOWN_SLOTS=100` · :4212 `record.status == AgentStatus::Active` 독자 — emit 0·관측 실패 결속 0 불변 |
+| PT-BLACK-1220-01(회복 무타임락) | ⚠️ 부분방어 캐리(블루팀 미반영) | :1761 `recover_circuit_breaker` 2-of-3 무타임락 재열람 · :1869 `resume_from_shutdown` 동일(퍼플 12-20 형제 실측 승계) — 복구 타임락 지시 미반영(코드 불변) |
+| PT-BLACK-1214-01 / PT-ARCH-1129-01 | ⚠️ 캐리 | utils :880-883 `UpgradeableLoaderState::ProgramData { upgrade_authority_address, .. }` slot 패턴 폐기·ELF 해시 0 재실측 · verify :896 1히트/enforce 2히트 배선 불변 · :670 OnceLock `let _ = key_usage_policy_state().set(policy);` |
+| 록 핀 + LATENT | ⚠️ | solana/Cargo.lock: quinn-proto 0.11.13 · rustls 0.21.12 · tokio 1.49.0(upstream 1.54.2 — 드리프트 신기록) · openssl 0.10.75(upstream 0.10.83) · serde_json 1.0.149 ∈ [1.0.131,1.0.157) LATENT(수정 도달 유지) · anchor-lang 0.31.1(patch-unreleased 39) — root lock anchor-lang 0.31.1·serde_json 1.0.149 |
+| D-대시보드 | ✅ 방어됨 | index.html 30,413B — 외부 script src 0 · innerHTML 0 · document.write 0 · eval 0 · fetch 0 |
+| keeper Cargo.lock | ⚠️ 부재 day 42 | solana/keeper/Cargo.lock 부재 지속(빌드 재현성 평면) |
+
+코드 동결 실증: lib.rs bytes+mtime 동일(161,059B · 2026-02-28 13:21:13) · HEAD 23c0163 · dirty 40 → **신규 CRITICAL/HIGH/MEDIUM 0** → 즉시 알림 미발동(A6는 day 135 스탠딩 — 매일 보고 중). **블루팀 지시(캐리 7 + 신규 0)**: ① A6 1라인 핀 — `mstb_mint` address=·authority 결속 + :2395 대칭 핀 ② keeper `HermesPostedUpdate`에 `posted_price_account` 필드 추가 ③ redeem 경로 CR 상한·mint 분모 `max(cr_target, live_CR)`·fee accumulator 분리(A212) ④ `recover_circuit_breaker`/`resume_from_shutdown` 복구 타임락 파라미터(PT-BLACK-1220-01 — 12-20 지시 미반영) ⑤ `cargo update -p serde_json`(≥1.0.157)·rustls·quinn-proto ⑥ PT-BLACK-1214-01 — verify_program_deployed에 programdata slot·ELF 해시 대조 추가 ⑦ keeper/Cargo.lock 커밋(재현성).
