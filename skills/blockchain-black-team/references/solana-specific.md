@@ -3842,3 +3842,11 @@ Gala의 Solana 브리지가 침해된 민트 권한으로 **184.4B GALA를 프�
 
 388. ☐ **배치 카디널리티 실측 게이트(A244)** — 각 자금/가격 경로에 대해 (1) 목록 카디널리티(허용 키 수) (2) 게이트 카디널리티(필요 서명 수) (3) 목록↔게이트 결합 방식(OR/AND) (4) 하드코딩 EDA 상수의 역할 수를 표로 작성 — `Microstable: keeper 3/2/AND/TRUSTED_INITIALIZER 5역할` · `Pyth write-authority 5/—/OR/—` — 목록>게이트이면서 OR 결합이면 LATENT로 등재하고 무허가 경로 리팩터링 시 임계값 검사로 전환 조건을 명시.
 389. ☐ **공유 업그레이드 실패 도메인 게이트(A9)** — 구현 공유 계층(비콘·프록시 구현·프로그램 단일 배포)과 권한 평면(업그레이드 권한 수·멀티시그 임계값)을 분리 기록 — 감시는 **업그레이드/배포 tx 이벤트**를 1차 트리거로(코드 레벨 가드는 정당 호출을 못 막음) — 키퍼 기동 1회 게이트를 주기 재검사로 승격(PT-ARCH-1129-01·PT-BLACK-1214-01 연결).
+
+### 2026-12-22 — redteam: 일정-인지 변환의 미래-항목 상실(A247 — solana-sdk #1136 · vote-interface 11.0.0 2026-12-21T13:40Z · 게시본 결함 0)
+
+- **Mechanism**: `VoteStateV5::from_v4` 사전 = `authorized_voters.iter().rev().find(|(&epoch,_)| epoch <= clock.epoch)` — SIMD-0701 「the last entry is the one with the highest epoch」와 상반 · V4의 에포크-예약 권한 맵에서 **미래 예약을 버려 현재 voter가 무기한 잔존**(회전 취소) · 테스트 `from_v4_preserves_vote_account_state`가 「future voters are dropped」를 단언 → 수정이 `&voters[1]`→`&voters[3]`으로 반전(손실을 고정한 테스트 = 발산 고착) · 도입 #1113(12-20T10:20Z) → 수정 #1136(12-21T12:45Z) = master 전용 26h · `vote-interface@v10.0.0` raw `pub fn from_v4` 0 / `v11.0.0` 1.
+- **Microstable risk**: NOT ACTIVE(구조적·cfg) — 핀 vote-interface 2.2.6(V5 부재) · 동형 경로 = `devnet_force_reinit`(lib.rs:2010, `#[cfg(feature = "devnet-admin")]`)가 `keeper_set = new` 즉시 기록 + `pending_keeper_set`/`pending_keeper_activation_slot` 0화(:2047-2048) = 대기 중 회전 타임락(`rotate_keeper_set` :1910-1921) 우회 · 가드 TRUSTED_INITIALIZER(블랙 PT-BLACK-1222-01 역할 3 — 권한 신규 아님, 「예약-회전 취소」 패싯 신규) · 메인넷 cfg 제외.
+- **How to apply:** (1) 버전/레이아웃 변환 루틴을 감사할 때 「현재 유효 값」 선택이 `<= now` 필터면 **저장소의 미래-예약 항목(에포크·슬롯·블록 높이)이 변환 후에도 살아있는지**를 전수한다 — 사양의 선택 규칙(`last` vs `last ≤ now`)을 코드·테스트와 대조한다. (2) 회귀 테스트가 「X는 버려진다」형 단언을 담으면 그것이 사양인지 구현 아티팩트인지 확인한다. (3) 재초기화·재구성 경로(re-init·migration)가 예약 상태(pending set·activation slot)를 0화하는지 열거하고, 그 경로의 서명자·cfg 게이트를 기록한다.
+
+392. ☐ (A247 — solana-sdk #1136) 예약-상태(pending authority/set + activation slot/epoch)를 0화하는 모든 재초기화·변환·마이그레이션 경로를 전수하고 (`devnet_force_reinit` cfg `devnet-admin` 게이트 확인 포함) 변환 로직 도입 시 `<= now` 필터와 사양 선택 규칙(`last`) 대조 — vote-interface 11.0.0 핀 상승 또는 keeper-rotation 모델 변경(에포크→단일) 시 재평가.
