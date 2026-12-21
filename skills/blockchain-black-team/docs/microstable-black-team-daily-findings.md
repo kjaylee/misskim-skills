@@ -4307,3 +4307,35 @@ Sources: 매트릭스 2026-12-09 배치 Sources와 동일 + 로컬 실측(lib.rs
 | keeper Cargo.lock | ⚠️ 부재 day 42 | solana/keeper/Cargo.lock 부재 지속(빌드 재현성 평면) |
 
 코드 동결 실증: lib.rs bytes+mtime 동일(161,059B · 2026-02-28 13:21:13) · HEAD 23c0163 · dirty 40 → **신규 CRITICAL/HIGH/MEDIUM 0** → 즉시 알림 미발동(A6는 day 135 스탠딩 — 매일 보고 중). **블루팀 지시(캐리 7 + 신규 0)**: ① A6 1라인 핀 — `mstb_mint` address=·authority 결속 + :2395 대칭 핀 ② keeper `HermesPostedUpdate`에 `posted_price_account` 필드 추가 ③ redeem 경로 CR 상한·mint 분모 `max(cr_target, live_CR)`·fee accumulator 분리(A212) ④ `recover_circuit_breaker`/`resume_from_shutdown` 복구 타임락 파라미터(PT-BLACK-1220-01 — 12-20 지시 미반영) ⑤ `cargo update -p serde_json`(≥1.0.157)·rustls·quinn-proto ⑥ PT-BLACK-1214-01 — verify_program_deployed에 programdata slot·ELF 해시 대조 추가 ⑦ keeper/Cargo.lock 커밋(재현성).
+
+## 2026-12-22 — 일일 점검 (A6 day 136 · 코드 136일째 불변 — lib.rs 161,059B · mtime 2026-02-28 13:21:13 · HEAD `23c0163` · dirty 40)
+
+**창**: 2026-12-20T18:00Z → 2026-12-21T18:00Z. **신규 렌즈 7**(A244 쿼럼 퇴화[TAC] · A9[DexFi] · B15[doge.gay] · A3[MYTH] · A215[Velo] · A238[Kai] · #17393 인코딩 이의성) 전수 대입 — 코드 불변(bytes+mtime) 확인 → 좌표 캐리 전수 재실측 + 신규 렌즈 방어-기제 grep.
+
+| 벡터 | 판정 | 근거(코드 직독) |
+|---|---|---|
+| **A6** | ❌ CRITICAL(day 136) | :2320 `#[account(mut, mint::authority = protocol_state)]` vs :2395 `#[account(mut)]` 비대칭 재확인 · `ProtocolState` 블록 `pub mstb_mint` **0** · burn helper :1364-1366 전달 민트 기준 ATA + `authority: user`. **doge.gay(B15) 렌즈 수렴**: 「유효 권한 mint → 매도/상환」 = A6 경로 그 자체(PDA 권한이라 키 침해 불필요 — 공격자 **자기 민트**면 충분). 수정 3종 캐리(:2395 핀 · ATA-민트 constraint · `ProtocolState.mstb_mint` 영구 필드). |
+| **A10** | ❌ HIGH | :1366 `authority: ctx.accounts.user.to_account_info()` — 소각 권한이 사용자. |
+| **HERMES-H1** | ❌ HIGH | hermes.rs:61-69 `HermesPostedUpdate` 7필드(symbol·collateral_index·price·confidence·publish_time·observed_slot·signature) · `posted_price_account` keeper 전체 **0**. **Velo/A215 렌즈 수렴**: 위임 가격 소스(Hermes 서버)의 검증 도메인이 키퍼에 보이지 않음 — 「서명 유효 ≠ 서명자 정당」. |
+| **A212** | ⚠️ 경제 HIGH | :1025-1027 mint 정적 `cr_target`(18행) vs redeem 실측 분모 · CR 상한 검사 **0**(`max_collateral_ratio|cr_upper` 0매치) · 왕복 봉쇄 = per-tx 2%/1.5%(:63-64). **SynFutures 렌즈**(116.5M USDC 플래시 + 보조 컨트랙트 17개) = same-tx 왕복 봉쇄 캐리(WATCH 유지). |
+| **A244 쿼럼 퇴화** (신규) | ✅ NOT ACTIVE(구조적) + ⚠️ LATENT → **PT-BLACK-1222-01 MEDIUM** | 인스트럭션 서명자 전수: `keeper_one/keeper_two` 쌍 **13**(2-of-3, 중복 서명 거부) · `authority: Signer` **3**(전부 `TRUSTED_INITIALIZER` :92 — :156 `initialize` 1회 · :274 `MigrateLegacyState` · :2016 `devnet_force_reinit`[cfg]) · 자기 서명(user 2·agent 2·claimant 1·submitting_agent 1). **1-of-1 자금-경로 권한 0**. 잔여 = **5역할 단일 키** `3fimeXDHiEK9oeJX6XM1rXNoavTCWhzbxNXVmwFzh6Kk`: :119 `PYTH_TRUSTED_WRITE_AUTHORITY` → :838-840 `allowed_authorities = [PYTH_TRUSTED_WRITE_AUTHORITY, keeper_set…]` → :3209-3215 `is_allowed_pyth_write_authority` = **멤버십(OR) 판정**(＋ devnet self-authority `write_authority == price account` :3250) · :143 `PROTOCOL_TREASURY` → :587. **목록 카디널리티 5 ≠ 게이트 카디널리티 2** — 현재 임계값은 인스트럭션 쿼럼에 있으나 **오라클 제출 경로가 무허가로 리팩터링되는 즉시 1-of-5**(TAC 교훈의 정확한 등가). |
+| **A9/DexFi** (공유 비콘 팬아웃) | ⚠️ 부분방어(캐리) | 비콘 부재 → 등가물 = upgrade authority 단일 키(devnet `Some`) + keeper **기동 1회** 게이트(main.rs:168-173 · 보조 :178-180 → utils.rs:896/:1003 재확인) — DexFi 「탐지 +25분」 패싯의 Microstable 등가 = **업그레이드 tx 알림 0**. PT-ARCH-1129-01 · PT-BLACK-1214-01 캐리. |
+| **A3/MYTH** (스팟 가격 오라클) | ✅ NOT ACTIVE(구조적) | 온체인 TWAP + `validate_spot_vs_twap` 소비 게이트 :3588 · 호출 사이트 :997 1곳(mint) = PT-BLACK-1213-01 캐리(redeem 미게이트). |
+| **#17393** (base58/64 이의성) | ✅ NOT ACTIVE(구조적) · LATENT | hermes.rs:332 `("encoding","base64")` 명시 요청 · :630-632 `BASE64_STANDARD.decode(parsed.binary.data[0])` · `getTransaction|UiInstructionData|inner_instructions` **0** — 키퍼가 tx 명령어 데이터를 파싱하기 시작하면 재판정. |
+| **A238/Kai** (debt-share 회계) | ✅ NOT ACTIVE | `total_supply` 쓰기 3곳(:178 초기화 · :1201 mint · :1470 redeem) 전부 `usd_balance`와 같은 인스트럭션 원자 갱신 — 볼트별 debt-share 이중 원장과 구조 다름(RCA 전 WATCH 유지). |
+| ☐278 벌칙-귀속 | ⚠️ 캐리 | :632 `let _ = reason;` · :138 cooldown 100 · 쿼럼 2-of-3 · treasury 핀 :585(= `TRUSTED_INITIALIZER` 단일 키 — 상기 5역할에 포함). |
+| PT-BLACK-1220-01 | ⚠️ MEDIUM 캐리(미반영 3일) | :1761-1771 `recover_circuit_breaker` 2-of-3 + `!emergency_shutdown` · 타임락 0 · :1869-1872 `resume_from_shutdown` 동일(퍼플 형제 측정 캐리). |
+| PT-BLACK-1214-01 | ⚠️ MEDIUM 캐리 | utils.rs:880-883 `ProgramData { upgrade_authority_address, .. }` slot 폐기 · ELF 웹바운드 **0** · 자기 sha256 7히트. |
+| B45 | ❌ 캐리 | 배선 재확인(main.rs:168-173/:178-180) · 기동 1회 · 신원만 · programdata slot 445171946(02-28) 재배포로 아티팩트 무효. |
+| 대시보드 | ✅ | 30,438B · 외부 `<script src=https?://` 0 · innerHTML/eval/fetch/document.write 0. **관측 정정**: 12-21 「30,413B」는 문자수 계측 — bytes 30,438(12-20 기록과 일치). |
+| 록 핀 | 캐리 | quinn-proto 0.11.13(upstream 0.11.19) · rustls 0.21.12(0.23.49 — agave #17583이 0.23.49로 범프) · openssl 0.10.75(0.10.83) · tokio 1.49.0 · serde_json 1.0.149 LATENT(수정 1.0.157) · anchor-lang 0.31.1(patch-unreleased **40**) · keeper/Cargo.lock 부재 day **43** · 신규 악성 크레이트 8종(numkeys·issuer-node·tessera-tool·matrix-sdk·vodozemac) 양 록 0. |
+
+**블루팀 지시**:
+1. **(신규 PT-BLACK-1222-01)** `lib.rs:839` `allowed_authorities.push(PYTH_TRUSTED_WRITE_AUTHORITY)`를 mainnet 빌드에서 제거 또는 `#[cfg(feature = "devnet-admin")]` 게이트로 격리(상수 :119를 Pyth upgarader PDA로 교체) — **목록 카디널리티(5)와 게이트 카디널리티(2)가 분리돼 있음을 주석으로 명시**하고, 오라클 제출 경로를 무허가로 바꾸는 리팩터링 시 `allowed_authorities`를 임계값 검사로 전환. devnet self-authority 절(:3250)도 cfg 게이트 확인.
+2. `PROTOCOL_TREASURY`(:143)를 EDA 상수에서 PDA/멀티시그로 — 슬래시·수수료 수취처가 초기화 키 1개에 집중(:587).
+3. A6 3종 수정(:2395 대칭 핀 · ATA-민트 constraint · `ProtocolState.mstb_mint` 영구 필드).
+4. PT-BLACK-1220-01 복구 타임락/지연 파라미터(3일차 미반영).
+5. `cargo update -p serde_json`(≥1.0.157) · openssl(≥0.10.80) · quinn-proto 록 승격.
+6. 업그레이드/배포 tx 감시 훅(DexFi +25분 패싯) — keeper 기동 1회 게이트를 주기 재검사로 승격(PT-ARCH-1129-01).
+
+**Sources**: 매트릭스 2026-12-22 배치와 동일(dev.to PandaSecurity · coinlab · stalkchain · cointelegraph · rektradar · gravitywell · KuCoin · fxtwitter · RustSec advisory-db 0695~0704 · agave #17393/#17540).
