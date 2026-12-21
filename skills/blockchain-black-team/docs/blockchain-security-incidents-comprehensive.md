@@ -1537,3 +1537,14 @@ GitHub 이슈 소셜 엔지니어링으로 악성 Super App 팩토리 **등록 �
 - **2026-12-14 — Lavarage(Solana) 가격 서명 키 서버 침해 → 위조 가격 대출 ~$260K(공식 RCA 12-19T20:39Z)**: 내부 배포 도구 취약점 → 가격 서명 키 보관 서버 침투 → 위조 가격 제출 → 담보 과대 평가 → 과소담보 대출 수리 → SOL·USDC 풀 렌딩 사이드 인출(~3,352 SOL + 72,403 USDC). 온체인 컨트랙트는 설계대로 작동(렌딩·리스크·청산 로직 무결함). 손실 대부분 = 팀 자기 지분(SOL 풀 53%·USDC 풀 72%). 출처: chaincatcher.com/en/article/2314259 · en.theblockbeats.news/flash/383754 · tokenpost.com/news/technology/78815. → A3 족 강화 + WATCH 해제(매트릭스 12-21 배치 2번).
 - **WATCH 재판정**: Choice v1 CLMM(Injective) RCA 미발행 유지 · OmniPair 상환 계획 후속(6개월 락 — 타임라인급) · Initia 12-16 공식 RCA 미발행 유지(audits PDF 0 · 포럼 최신 11-17).
 - **에버그린/재보도 기각**: Base 1783 wstETH 볼트(2026-10-04 재게재) · FlashLoopAdapter $305K(2026-10-02 재게재) · EVAA/Panoptic 후속(The Block 12-19T21:47Z — Panoptic v2.1 출시 3일차·EVAA 업그레이드 12일차 피격 색상) · Gala-Fusionist 연관(자금 추적 후속).
+## 2026-12-20/21 — 특권-접근 사고 4건 + 스팟-오라클 1건 + 회계 1건(TAC 브리지 · DexFi · doge.gay · MYTH · Kai Finance · SynFutures) + 관측-갭 회복 Velo(12-17)
+
+| 날짜(UTC) | 대상 | 손실 | 기전 | 벡터 | 소스 |
+|---|---|---|---|---|---|
+| 2026-12-17 20:30~22:51Z (공시 12-19 10:00Z) | Velo 브리지(Stellar · 서드파티 파트너) | 829,213,668 VELO (~$1.7M 덤프 전 · 실현 ~$372K XLM) | 제휴사 **오프체인 tx 검증 인프라** 결함 — 95결제 느린 드레인 → NEAR Intents · 파트너 정지 · 백킹 여부 조정 중 | A215 강화(관측-갭 회복) | gravitywell 12-20 |
+| 2026-12-20 ≤17:05Z (공시 18:06:56Z) | Kai Finance(Sui 렌딩) | ~$448K (USDC·USDSUI·SUI·DEEP·wBTC 5볼트) | debt-share 회계 결함 → 주식 조작 → 예치자 손실 흡수 · 소액 상환·차입 반복(연구자 Jayow) | WATCH(RCA 대기) | KuCoin/ns3 · X @kai_finance_sui |
+| 2026-12-20 20:47:17Z / 20:49:47Z | DexFinance(Base·Arbitrum·Robinhood Chain) | ~$1.2M+ 사용자 LP | 2-of-3 Safe **같은 두 소유자의 유효 서명** → 비콘 프록시 교체 3체인 → `emergency-withdraw` 단일 지갑 · Blockaid 21:12Z 감지(+25분) | A9 강화 | dev.to PandaSecurity · cryptotimes · bitonomi |
+| 2026-12-20 ~21:13Z | doge.gay 서드파티 DOGE 브리지(Ethereum·BNB Chain) | ~$4.9M (매도 ~$2.9M + 실제 DOGE 40M 상환 ~$2M) | 유효 minter 서명 무담보 wDOGE 프린트(~2 septillion 명목) → 매도 + 리저브 상환 | B15 강화 | The Block · CoinDesk · rektradar |
+| 2026-12-20 | MYTH Trading Vault(BNB Chain) | ~$75.65K | 플래시론 얇은 MYTH/USDT 조작 · 볼트가 `PancakeRouter.getAmountsOut` 스팟으로 매도 가격 산출(TWAP 아님) | A3 각주 | rektradar 21-dec |
+| 2026-12-20 ~23:54Z (공시 12-21 05:17Z) | TAC TON↔TAC 브리지 | ~$4.97M (4.3B TAC·439K USDT·5.55 cbBTC·107 WETH·156,246 mRe7YIELD) · TAC −82~88% | 합의 컨트랙트 **1그룹·1 voter** → 소스 입금 0인 메시지 7건 담은 Merkle root 5건 승인 → 담보 언락 + 무담보 mint · 2026년 3번째 침해 | **A244 named** · A125 강화 | CertiK/PANews · SlowMist · Midas/Stalkchain · coinlab · cointelegraph · X @TacBuild |
+| 2026-12-21 ~17:1xZ (진행 중) | SynFutures(Base) | ≥$610K USDC | 플래시론 ~116.5M USDC + 보조 컨트랙트 17개 · 단일 지갑 집중(기전 미공개) | WATCH | Blockaid · TokenPost · thedefiant |

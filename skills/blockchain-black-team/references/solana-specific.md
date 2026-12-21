@@ -3833,3 +3833,12 @@ Gala의 Solana 브리지가 침해된 민트 권한으로 **184.4B GALA를 프�
 ## Solana-Specific Defense Checklist Update (2026-12-21 — A243 찢어진 조합 + PQ 진입 좌표)
 
 386. ☐ (LATENT) TS 리졸버 다중-필드 시드 채택 감시 — 동일 계정 병렬 읽기의 스냅샷-혼합 PDA(핀 0.31.1 기전 보유 실측). 채택 시: 단일-스냅샷 보증(in-flight dedup) 회귀 테스트 요구 + keeper tokio::join! 동시 다중 필드 읽기 도입 감시.
+## Solana-Specific Defense Checklist Update
+
+**2026-12-22 blackteam — 쿼럼 퇴화(A244)·공유 업그레이드 실패 도메인(A9/DexFi) 게이트 2**
+
+- **A244 렌즈 — 「배치된 카디널리티」를 코드가 아니라 배치 상태에서 실측**: Solana 프로그램의 서명자 전수(`Signer<'info>` 계정 열거 → 인스트럭션×쿼럼 매트릭스)만으로는 불충분 — (a) **허용목록(OR)과 임계값(AND)을 분리**해 세고(12-22 실측: `allowed_authorities` 5멤버 OR vs keeper 2-of-3 AND), (b) **PDA가 아닌 하드코딩 EDA 상수의 역할 수**를 센다(`TRUSTED_INITIALIZER` 5역할 — 초기화·마이그레이션·Pyth 쓰기 허용목록·트레서리·devnet), (c) devnet 호환 절(`write_authority == price account itself` :3250)이 cfg 게이트 밖에 있는지 확인. Microstable: 인스트럭션 평면 ✅ / 허용목록·트레서리 평면 ⚠️ LATENT(PT-BLACK-1222-01). TAC 실증: 1그룹·1 voter 배치가 「여러 참여자」 설계 전제를 무효화 — 브리지·오라클·키퍼 회전·회로차단기 복구 모두 같은 술어로 재측정 대상.
+- **A9/DexFi 렌즈 — 공유 구현 = 상관 실패 도메인**: EVM 비콘 프록시의 Solana 등가물은 없지만 「1회 서명 → 전 사용자 계정」 구조는 upgrade authority 단일 키 + 기동 1회 게이트로 동형. **업그레이드/배포 tx 자체가 알림 트리거**여야 한다(정당 호출은 코드 가드가 못 막음 — DexFi +25분). 「임계값은 정당하게 충족됐다」는 A9의 새 독해(권한 획득 ≠ 권한 사용).
+
+388. ☐ **배치 카디널리티 실측 게이트(A244)** — 각 자금/가격 경로에 대해 (1) 목록 카디널리티(허용 키 수) (2) 게이트 카디널리티(필요 서명 수) (3) 목록↔게이트 결합 방식(OR/AND) (4) 하드코딩 EDA 상수의 역할 수를 표로 작성 — `Microstable: keeper 3/2/AND/TRUSTED_INITIALIZER 5역할` · `Pyth write-authority 5/—/OR/—` — 목록>게이트이면서 OR 결합이면 LATENT로 등재하고 무허가 경로 리팩터링 시 임계값 검사로 전환 조건을 명시.
+389. ☐ **공유 업그레이드 실패 도메인 게이트(A9)** — 구현 공유 계층(비콘·프록시 구현·프로그램 단일 배포)과 권한 평면(업그레이드 권한 수·멀티시그 임계값)을 분리 기록 — 감시는 **업그레이드/배포 tx 이벤트**를 1차 트리거로(코드 레벨 가드는 정당 호출을 못 막음) — 키퍼 기동 1회 게이트를 주기 재검사로 승격(PT-ARCH-1129-01·PT-BLACK-1214-01 연결).
