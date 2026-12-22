@@ -1548,3 +1548,13 @@ GitHub 이슈 소셜 엔지니어링으로 악성 Super App 팩토리 **등록 �
 | 2026-12-20 | MYTH Trading Vault(BNB Chain) | ~$75.65K | 플래시론 얇은 MYTH/USDT 조작 · 볼트가 `PancakeRouter.getAmountsOut` 스팟으로 매도 가격 산출(TWAP 아님) | A3 각주 | rektradar 21-dec |
 | 2026-12-20 ~23:54Z (공시 12-21 05:17Z) | TAC TON↔TAC 브리지 | ~$4.97M (4.3B TAC·439K USDT·5.55 cbBTC·107 WETH·156,246 mRe7YIELD) · TAC −82~88% | 합의 컨트랙트 **1그룹·1 voter** → 소스 입금 0인 메시지 7건 담은 Merkle root 5건 승인 → 담보 언락 + 무담보 mint · 2026년 3번째 침해 | **A244 named** · A125 강화 | CertiK/PANews · SlowMist · Midas/Stalkchain · coinlab · cointelegraph · X @TacBuild |
 | 2026-12-21 ~17:1xZ (진행 중) | SynFutures(Base) | ≥$610K USDC | 플래시론 ~116.5M USDC + 보조 컨트랙트 17개 · 단일 지갑 집중(기전 미공개) | WATCH | Blockaid · TokenPost · thedefiant |
+
+## 2026-12-23 — 블랙 사고-평면 백필(퍼플 run #125 큐 판정 3 + 창 내 사고 2): Gate Web3 · QuipuSwap V3(12-19) · sTONks · SynFutures(12-21) · Bancor LM(12-22)
+
+| 날짜(UTC) | 대상 | 손실 | 기전 | 벡터 | 소스 |
+|---|---|---|---|---|---|
+| 2026-12-19 (공시 12-20 00:54Z) | Gate Web3(지갑 인프라 · 폐기 라우터) | ~$50K (전액 보상 · 클레임 불필요) | **폐기(discontinued) 라우터에 남은 사용자 승인**이 인출 권한으로 잔존 — 「지갑 침입·사용자 키 유출 아님」 · 호출 경로 미공개 | A153 잔존-승인 족 / META-68 DSLLG · WATCH(RCA) | tokenpost 78957 |
+| 2026-12-19 | QuipuSwap V3(Tezos · tzBTC/USDt 집중-유동성 풀) | 미공개 (TVL $183,811 → $35,340 · −81%) | 미공개(DefiLlama 단독) · V3 전 풀 거래 정지 · 인출 개방 | WATCH(RCA) | avoid.net · cryptocoin.news |
+| 2026-12-21 07:37Z~ (확인 10:19Z) | sTONks 레거시 Virtual LP v1(TON · DeDust 가상 유동성 · MTONGA 등) | 미공개(반환 55,345.9 TON ≈ $40.5K · 역산 추출 ~60,489 TON) | v1 Jetton **전송 수량 조작**(1 TON → 13.7M TONSKI → 324.6 TON) · **소유권 포기+불변 → 패치 불가** · 화이트햇 10% 바운티 반환 합의 | A153 강화(하위패턴 4 두 번째 인스턴스) | PANews · OKX Orbit · SlowMist 12-21 |
+| 2026-12-21 (Blockaid 감지 · 공시 12-22 06:15Z) | SynFutures V3(Base · perp) | ~$610K(610,252.38 USDC) → 후속 ~$655K · 팀 「<$650K」 전액 커버 | 116.5M USDC 플래시(후속 ~$678M Morpho) → 마켓 가격 왜곡 → **헬퍼 17+ × 25,000 USDC 예치 / ~45,500 USDC 인출** · 팀 「컨트랙트 버그 0」 | WATCH → A212/A2 족 후보 | rektradar 22-dec · theblockbeats |
+| 2026-12-22 03:22:11Z (block 26683217) | Bancor LM(FND) 유동성-마이닝(Ethereum) | ~$13,977(SlowMist) / ~$13,418(Etherscan) · 자산 ~80% | `deposit()`가 1inch `getExpectedReturn` 스팟 견적을 총액 평가로 사용 · **실패 시 0 반환** → 0.002 ETH → 2.44M 쉐어(~99.99%) · 플래시 19,794.56 WETH는 인출 레그를 둘러쌈 | A2+A3 강화(fail-open→0 · 이중-레그) | coingabbar · cryptocompass · PANews |
