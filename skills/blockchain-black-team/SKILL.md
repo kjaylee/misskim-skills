@@ -265,6 +265,7 @@ Execute battle-tested attack vectors from 90+ historical incidents ($10B+ total 
 | `불변 선호` ≠ `검증된 불변` | `renounced`·`immutable`는 **러그풀 위협**에 대한 보증이자 신뢰 신호로 읽히지만 **익스플로잇 위협**에서는 유일한 구제 경로를 제거한다 — 남은 액추에이터가 협상이면 손실 상한의 소유자는 코드가 아니다 · 불변을 선호하는 게이트가 **대상 바이트를 검증하지 않으면** 동형(META-90 「정지 가능한 주체」 제2 야생 인스턴스) | sTONks v1(12-21 · 화이트햇 10% 협상) · lo0p · keeper `enforce_upgrade_authority_pinning` PT-BLACK-1214-01 · ☐395 |
 | `서명` ≠ `완전성` | 서명은 무결성·인증을 증명하지 **완전성**을 증명하지 않는다 — 필드가 **삭제**되면 결손을 암묵 승인으로 번역한다(거부 100%→0.4%) · 기록은 **자기 결손을 신호할 수 없다** · 규칙의 효력은 평가자 능력의 함수(90일 대조 97% vs 0%) | 2612.33455 「Absence Is Not Permission」 · 「검증은 통과했다」 완전성 축 · TAC 설정-퇴화 A244 · ☐397 |
 | `기권 가능` ≠ `기권 행사` | 판정자가 기권할 수 있어도 2~21%만 행사하고 **같은 확신으로 무고한 쪽을 고발**한다 — 증거가 피감시자의 통제 안에 있으면 관측자-독립성이 없고 「로컬 검사 27/27 통과 · 9 위반」이 나온다(검증기 만족 ≠ 요구 충족) · 2시점 불일치 시 UNKNOWN이 유일한 건전한 답 | 2612.32947 Blame Laundering · 2612.33645 RPA · 2612.34521 confirmed/dispatched · 평면 7 ☐276 · PT-ARCH-1126-01/02 |
+| `0히트` ≠ `부재` | 술어가 0을 돌려주는 것은 「없다」와 「안 보인다」(패턴 불일치 · 여과 탈락 · 표지 억제 · 메서드 소거)를 구분하지 못한다 — 종결 · 미플래그 · 최종 큐 불포함은 전부 **한 값으로 접힌 ≥2 상태**이고 0을 생산한 술어는 기록에 없다 · 부재 선언에는 그 술어와 양성 대조가 붙는다 | ☐267 재개(camelCase grep 종결 · 12-12→12-24) · 2612.37242 filtered finding(10항 배치 9항 판정) · LeaderboardCoup 「audited → often not flagged」 · Kamino 시도-평면 지표(양성) · 평면 6 ☐251 · ☐401 |
 
 ## Attack Matrix (214 active named headings / 206 unique named IDs, continuously extended)
 
