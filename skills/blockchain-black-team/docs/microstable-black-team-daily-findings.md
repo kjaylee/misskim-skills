@@ -4419,3 +4419,44 @@ Sources: 매트릭스 2026-12-09 배치 Sources와 동일 + 로컬 실측(lib.rs
 11. **정보성**: solana/Cargo.lock `humantime 2.3.0`(unmaintained RUSTSEC-2026-0542) — 취약점 아님 · 업스트림 교체(jiff) 시점에 `cargo update` · Cryptogrep은 Rust 미지원이므로 키퍼/프로그램 암호학 인벤토리는 수동 유지(ed25519-dalek · sha2 · hmac).
 
 **Sources**: gist.github.com/saulcapital/84208391c7870587c4a1d74908fdf8ff · gist.github.com/kaltisami/1aedbdd800126934ca6f5f38e024f6b7 · rektradar.xyz 23-dec 카드+brief JSON(`23p13m`) · api.fxtwitter.com ×3 · livebitcoinnews(Saros) · cryptocoin.news(Jasper) · cointelegraph(Paribu) · blog.trailofbits.com/2026/12/23/…(Cryptogrep) · api.llama.fi/hacks(1,438행) · api.github.com(rustsec advisory-db · agave · anchor · advisories) · crates.io ×5 · 로컬: lib.rs(:58·:133·:77·:1005·:1013-1019·:1025-1027·:1353·:1366·:1859·:1886·:2320·:2395·:3124·:3141·:3361-3389·:3543-3566·:3625-3628·:3762-3794·:4524) · keeper utils.rs(:43-44·:822·:880·:896·:1003) · hermes.rs(:61-69) · docs/index.html · 양 록(root 240/solana 584크레이트).
+
+## 2026-12-26 — 일일 점검 (A6 day 140 · 코드 140일째 불변 — lib.rs 161,059B · mtime 2026-02-28 13:21:13 · HEAD `23c0163` · dirty 40 · **12-25 결번** 3레인 미실행)
+
+**창**: 2026-12-23T19:00Z → 2026-12-25T18:00Z (47h 통합창). **신규 렌즈 5**(A251/Butter 검증-후 실행-대상 치환 · A244/Juris 「1단위 입금 → 대량 출금」 · A233/Onyx HTS 상속 검증자 결함 · A200/Coinbase 입금 처리 버그 · A251/Sifi 무한 승인) + D34/RustSec(etherparse 0720/0721 · z3 · iceoryx2 — 전량 트리 밖). **신규 CRITICAL/HIGH 코드 발견 0**(A6 CRITICAL day 140 캐리 · A6 day 139는 결번).
+
+| 벡터 | 판정 | 근거(직독 좌표) |
+|---|---|---|
+| **A6** | ❌ CRITICAL (day 140) | `:2320 #[account(mut, mint::authority = protocol_state)]`(Deposit 핀) vs `:2395 #[account(mut)]`(Redeem bare) 비대칭 — 코드 불변이라 판정 불변. `ProtocolState`에 `mstb_mint` 필드 없음(11-30 확정) |
+| **A10** | ❌ HIGH | burn CPI `:1366 authority: ctx.accounts.user.to_account_info()` — 사용자 권한 소각 |
+| **HERMES-H1** | ❌ HIGH | `hermes.rs:61 HermesPostedUpdate` **7필드**(symbol·collateral_index·price·confidence·publish_time·observed_slot·signature) — `posted_price_account` **0** |
+| **A212** | ⚠️ HIGH(경제) | mint 분모 **정적** `cr_target`(:1025-1027) vs redeem 분모 **실측** `total_deposits`(:1378-1380) · redeem 수수료 갇힘(burn/공급 전액 :1360-1370·:1470-1475 · payout net :1372-1376) · redeem 블록(:1208-1480) **CR 상한 0** · 왕복 차단 = per-tx 2%/1.5%(:63-64)·슬롯 절대한도 |
+| **A251 (신규 named)** | ✅ NOT ACTIVE(구조적) | `asm!\|program_asm\|set_len(\|from_raw_parts\|transmute` **0** · `offset` **0** · raw `invoke` **2곳**(:446 agent 키 system transfer · :3002 rent diff system transfer) 전부 `system_instruction::transfer` **정적 타깃** · 토큰 승인/위임 평면(`approve\|delegate\|revoke\|SetAuthority\|Approve`) **0** → 잔존 승인 승수 부재. **Solana 등가물 = B112(CPI 후 재검증 갭)**: `UncheckedAccount` 11사이트·`to_account_info()` 41곳에서 「검증한 AccountInfo == invoke에 넘긴 AccountInfo」는 현재 같은 참조 — 검증 후 사용 전 **공격자 프로그램 CPI**가 끼는 순간 깨진다(현재 CPI 전부 system_program). LATENT: 수동 직렬화 버퍼 오프셋/UncheckedAccount 프로그램-ID 타깃 CPI 도입 시. ☐402 |
+| **A244 / Juris 진입 금액** | ✅ NOT ACTIVE(구조적) | mint 입금 금액 = 단일 파라미터 `collateral_amount`가 **크레딧(:1025 gross_musd · 장부 5곳 :1131/:1139/:1147/:1155/:1198 `checked_add`)과 실제 전송(:1103 `token::transfer_checked` · :1113 amount)에 동일 사용** → 「1 lamport 이동 · N 크레딧」 불가(SPL이 `amount`를 정확히 이동). redeem도 `musd_amount`가 burn(:1360-1369)·장부 차감(:1467/:1474)·payout(:1373)에 동일. LATENT: 입장 금액이 잔액 델타가 아닌 **파라미터** 기반 — 크레딧 소스를 전송과 다른 값으로 리팩터링하면 즉시 A244형. ☐403 |
+| **A233 / Onyx 상속 코드 결함** | ⚠️ LATENT(LOW) | 키퍼 상속 컴포넌트 핀: `anchor-client 0.31.1`(anchor-lang 0.31.1 — **패치 미출시 43연착** = 상류 수정 0 → 전파 불가 상태) · `pyth-sdk-solana 0.10.6` · `pythnet-sdk 2.3.1` · `solana-client/solana-sdk 2.3.0`(solana-sdk #1136/#1140 — 레드 A247/A250 NOT ACTIVE 캐리) · `borsh 1.5` · 「상류 결함→수정 커밋→내 핀」 장부 **부재** → ☐404 |
+| **A200 / Coinbase 입금 기록** | ✅ NOT ACTIVE(캐리) | `claim_stake :636-668` 지급이 **에스크로 실측 lamports**(`escrow_info.lamports()` :654-659) 기준 · 원자 청리 :663-664 — 기록 주입 경로 0(12-02 캐리 · 코드 불변) |
+| **A251 / Sifi 무한 승인** | ✅ NOT ACTIVE(구조적) | 승인 평면 0(A251 행과 동일 근거) |
+| **D34 / RustSec** | ✅ 전량 트리 밖 | etherparse·z3·iceoryx2-bb-container·alg_ds·array-queue·emap·id-map·messagepack-rs·portaudio 양 록 **0**(양성 대조 serde_json 1.0.149 양 록 · humantime 2.3.0 정보성 solana 록) · ahash 0.8.12 양 록(agave #17234 chore — 비보안) |
+| **PT-BLACK-1220-01** | ⚠️ MEDIUM | `recover_circuit_breaker :1761` 쿼럼 1(`require_keeper_quorum`)·타임락/지연 **0** — 회전은 100슬롯(:133). **블루팀 미반영 day 9**(캘린더 산출: 12-24 day 7 → 12-25 결번 → 12-26; 커서의 「10일차 예정」은 +2/일 표기 드리프트 — 본 문서 기준) |
+| **PT-BLACK-1214-01** | ⚠️ MEDIUM | keeper utils.rs:880-883 `UpgradeableLoaderState::ProgramData { upgrade_authority_address, .. }` **slot 폐기** · ELF 워드바운드(`\b[Ee]lf\b\|ELF`) **0** · 배선 main.rs:169/:179 → utils.rs:892 enforce → :896 verify |
+| **PT-BLACK-1222-01** | ⚠️ LATENT | `TRUSTED_INITIALIZER` 6행 = 정의 :92 · :119 `PYTH_TRUSTED_WRITE_AUTHORITY`→:839 쓰기 허용목록 · :143 `PROTOCOL_TREASURY`→:587 · :156 초기화 · :274 마이그레이션 · :2016 devnet — **5역할 단일 키**(허용목록 OR 5 vs keeper AND 2-of-3) |
+| **PT-BLACK-1213-01** | ⚠️ | `validate_spot_vs_twap` 호출 **1곳**(:997 mint만) — redeem은 `count_degraded_vaults` 완화형 |
+| **PT-ARCH-1129-01 · B45** | ⚠️/❌ | 업그레이드 게이트 = 기동 1회·신원만(위 :880-883) · `microstable/security/program-immutability-proof.txt`는 관측값 0(주장) · 배포 델타 +6일(02-22 검증 → 02-28 재배포 slot 445171946) |
+| **☐278 벌칙-귀속** | ⚠️ | `let _ = reason;` **:632**(lib.rs 전체 `let _ =` **1곳**) · 쿨다운 `:138 = 100` · `AgentStatus` 독자 :482/:506/:534/:559/:4165/:4212(Active) — Slashed 구별 코드 0 · Deregistered 전이 가능(잠김 아님) |
+| **회전/권한 평면** | ✅ | `rotate_keeper_set :1895`(EmergencyShutdown ctx + 2-of-3) · `:1912 pending_keeper_activation_slot = slot+KEEPER_ROTATION_DELAY_SLOTS(100 :133)` · 임계값 동일(회전=자금 2-of-3) |
+| **록 핀** | ⚠️ | tokio 1.49.0(upstream 1.55.0) · openssl 0.10.75(0.10.83 — B83/☐206) · rustls 0.21.12/0.23.36(0.23.49 — ☐182) · quinn-proto 0.11.13(0.11.19) · serde_json 1.0.149 **LATENT**(수정 1.0.157 도달) · anchor-lang 0.31.1 양 록(A157/A158/A164/A177 잠재 · 패치 미출시 43) · **keeper/Cargo.lock 부재 day 47** |
+| **대시보드** | ✅ | 30,438B — innerHTML/document.write/eval/fetch/외부 `<script src>` **전부 0** |
+
+**블루팀 지시**:
+1. **A6**(140일째 미반영): `:2395`에 `mint::authority = protocol_state` 대칭 핀 + `require_keys_eq!(user_mstb_ata.mint, mstb_mint.key())` + `ProtocolState.mstb_mint: Pubkey` 영구 필드.
+2. **PT-BLACK-1220-01**(day 9): `recover_circuit_breaker`에 타임락/지연 파라미터(회전 100슬롯과 대칭) 또는 `resume` 2단계(pending→apply).
+3. **A212**: redeem CR 상한 게이트 또는 mint 분모 `max(cr_target, live_CR)` + redeem 수수료 누적기 분리(갇힌 수수료가 `deposits/supply`를 ratchet하지 않게).
+4. **(신규 ☐403)** mint/redeem 각 **「1 lamport in → N out」 단위 테스트** 추가 — 크레딧 소스(`collateral_amount`)와 전송 소스(`:1113`)가 같은 변수임을 고정(리팩터링 방지 가드).
+5. **(신규 ☐402)** `UncheckedAccount` 11사이트 중 **프로그램 ID를 CPI 타깃으로 쓰는 사이트 = 0**을 CI 정적 검사(grep/clippy)로 고정 + 검증-후-사용 사이 공격자 프로그램 CPI 0 유지(B112 족 — `to_account_info()` 41곳은 같은 참조임을 주석으로 명시).
+6. **(신규 ☐404)** 상속 컴포넌트 핀 장부(anchor-client · pyth-sdk-solana · pythnet-sdk · solana-client/sdk · borsh) — 상류 결함→수정 커밋→내 핀 버전·전파 상태를 keeper README 또는 `security/`에 기록(Onyx 「부모 수정 미전파」 방지).
+7. **keeper/Cargo.lock 커밋**(day 47) · `cargo update -p serde_json` ≥1.0.157 · openssl 0.10.83 · quinn-proto 0.11.19 · tokio 1.55.0.
+8. **HERMES-H1**: `HermesPostedUpdate`에 `posted_price_account: Pubkey` 결속 · **A10**: burn 대칭(사용자 ATA의 mint 결속).
+9. **PT-BLACK-1214-01**: `verify_program_deployed`에 programdata `slot` 대조 + ELF 해시(자기 바이너리 `KEEPER_BINARY_SHA256` 기계를 대상 프로그램에도 적용).
+10. **PT-BLACK-1222-01**: `:839` 쓰기 허용목록을 cfg 게이트하거나 `PYTH_TRUSTED_WRITE_AUTHORITY`를 키퍼 쿼럼으로 대체(오라클 제출 경로 무허가화 시 1-of-5 방지).
+11. 12-24 지시 1~11(폴백→Err · 구출 인스트럭션 금지 · dead-address 회전 런북 포함) 유지.
+
+**Sources**: PandaSecurity(dev.to) `butter-network-router-v3-exploit-how-a-memory-corruption-bug-drained-28m-1el` · Stalkchain `butter-network-router-v3-exploit-3-million-approval-drain` · thedefiant `blockaid-reports-2-8-million-butter-network-exploit` · Crypto Times(Butter 12-24 · Sifi 12-25) · crypto.news(sifi · `497k-o2-exploit-linked-to-wallet-that-bought-xcn-before-onyx-attack`) · defi-due-diligence `onyx-xcn-exploit-bridge-halted`(1차 = Onyx 공식 15:28Z) · Stalkchain `juris-protocol-terra-classic-exploit-kucoin-frozen` · CoinDesk `coinbase-exploited-for-usd80-million` · RustSec `crates/etherparse/RUSTSEC-2026-0720.md`·`0721.md` · GitHub API(agave·anchor·SPL·solana-sdk) · crates.io(핀 드리프트).
