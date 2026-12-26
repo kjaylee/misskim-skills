@@ -4460,3 +4460,37 @@ Sources: 매트릭스 2026-12-09 배치 Sources와 동일 + 로컬 실측(lib.rs
 11. 12-24 지시 1~11(폴백→Err · 구출 인스트럭션 금지 · dead-address 회전 런북 포함) 유지.
 
 **Sources**: PandaSecurity(dev.to) `butter-network-router-v3-exploit-how-a-memory-corruption-bug-drained-28m-1el` · Stalkchain `butter-network-router-v3-exploit-3-million-approval-drain` · thedefiant `blockaid-reports-2-8-million-butter-network-exploit` · Crypto Times(Butter 12-24 · Sifi 12-25) · crypto.news(sifi · `497k-o2-exploit-linked-to-wallet-that-bought-xcn-before-onyx-attack`) · defi-due-diligence `onyx-xcn-exploit-bridge-halted`(1차 = Onyx 공식 15:28Z) · Stalkchain `juris-protocol-terra-classic-exploit-kucoin-frozen` · CoinDesk `coinbase-exploited-for-usd80-million` · RustSec `crates/etherparse/RUSTSEC-2026-0720.md`·`0721.md` · GitHub API(agave·anchor·SPL·solana-sdk) · crates.io(핀 드리프트).
+## 2026-12-27 — 일일 점검 (A6 day 141 · 코드 141일째 불변 — lib.rs 161,059B · mtime 2026-02-28 13:21:13 · HEAD `23c0163` · dirty 40 · 표준 24h 창 · 3레인 정상 실행)
+
+**창**: 2026-12-25T18:00Z → 2026-12-26T18:00Z. **신규 렌즈 2**(A254 Sifi 바운드-무검증 쓰기 오프셋 · A255 Boss Token 중첩-프레임 공유 지급) + 강화 3족 렌즈(A234 Umbra V1 · B15/A9 Looputo PM · B15 Antarctic) + **관측 정정 1**(`assert_invariants` 서술). 코드 불변(bytes+mtime) → 캐리 전수 재실측.
+
+| 벡터 | 판정 | 근거(코드 실측) |
+|---|---|---|
+| **A6 mint-authority 비대칭** | ❌ **CRITICAL(day 141)** | `:2320 #[account(mut, mint::authority = protocol_state)]` vs `:2395 #[account(mut)]` 재실측 · `ProtocolState` struct 블록에 `mstb_mint` 필드 **0** |
+| **A10 burn authority=user** | ❌ HIGH 캐리 | `:1366 authority: ctx.accounts.user.to_account_info()` |
+| **HERMES-H1 posted_price_account 부재** | ❌ HIGH 캐리 | hermes.rs `HermesPostedUpdate` 7핀(좌표계 캐리 — 코드 불변) |
+| **A212 방향별 비-역변환(redeem fee ratchet + CR 상한 부재)** | ⚠️ 부분방어(경제 HIGH) | 구조 불변(`:1025-1027` 정적 `cr_target` vs `:1378-1401` 실측 `deposits/supply`) · 블루팀 수정 전 |
+| **☐278 벌칙-귀속(`let _ = reason;`)** | ⚠️ | `:632` 재실측 · `emit!` 0 |
+| **B45 / PT-ARCH-1129-01 / PT-BLACK-1214-01** | ⚠️ | 게이트 배선 캐리(main.rs:169/179 → utils.rs:892/896 · `:880-883` slot 폐기 · ELF 해시 0) |
+| **PT-BLACK-1220-01 회로차단기 복구 무타임락** | ⚠️ MEDIUM — **블루팀 미반영 day 10**(캘린더 12-20 기준) | `recover_circuit_breaker` `:1761-1771` = `require_keeper_quorum` + `!emergency_shutdown`만 · `CIRCUIT_BREAKER_RECOVERY_DELAY\|recovery_delay` **0** |
+| **PT-BLACK-1222-01 허용목록(OR) 5멤버** | ⚠️ LATENT | 캐리(`:838-840` · `TRUSTED_INITIALIZER` 5역할 · 3단 재실측은 코드 불변으로 캐리) |
+| **A254 바운드-무검증 쓰기 오프셋 → 권한 필드 덮어쓰기 (신규 렌즈)** | ✅ NOT ACTIVE(구조적) · LATENT | lib.rs `unsafe`·`zero_copy`·`bytemuck`·`from_bytes`·`transmute`·`union`·`MaybeUninit`·`get_unchecked`·`from_raw_parts`·`set_len` **전부 0** · `copy_from_slice` **3곳 전부 고정-타깃·고정-길이**: `:3028 data[..8].copy_from_slice(&T::DISCRIMINATOR)`(Anchor 판별자) · `:3357 out.copy_from_slice(&digest[..8])`(`out:[u8;8]`) · **`:3471 weights_bytes[start..start+8]`의 `start = i*8`(`:3470`)은 `[u64;4].enumerate()`(`:3469`) 유도 → 상한 32 = `[0u8;32]`(`:3468`) 크기 — 호출자-공급 오프셋 0** · keeper `unsafe` 4곳 = `libc::geteuid()`(config.rs:927·optimizer.rs:837·rebalance.rs:1268·utils.rs:637 = FFI 읽기, 비메모리) · `from_raw_parts`·`set_len`·`transmute`·`get_unchecked` keeper 0 · Solana의 「프레임 내 권한 필드」= `Signer`(런타임 검증, 프로그램이 덮어쓸 수 없음) · **LATENT**: 호출자-공급 오프셋 `copy_from_slice`/`zero_copy`/`unsafe` 포인터 도입 시 즉시 활성(☐408) |
+| **A255 중첩-프레임 공유 지급 (신규 렌즈)** | ✅ NOT ACTIVE(구조적) · LATENT | 잔액-델타 지급 검증 **전무**: `balance_before`·`balanceBefore`·`snapshot`·`.amount`·`accessor::amount`·`vault.*(balance\|amount)` **0** · 지급 = SPL `transfer_checked` **2** + `mint_to` 1 + `burn` 1(이동량=크레딧 결속 — 12-26 A244 실측) · raw `invoke` **0** · 재진입 입구 0(Token-2022 `transfer_hook`/`TransferHook`/`spl_token_2022` **0** — SPL Token은 콜백 없음) · **LATENT**: Token-2022 훅 도입(☐358(d)) 또는 잔액-델타 검증 리팩터링 시 중첩 프레임이 스냅샷 공유(☐409) |
+| **A234 휴면-표면(Umbra V1 렌즈)** | ✅ | 레거시 표면 = `MigrateLegacyState`(`TRUSTED_INITIALIZER` :272-276 게이트 · 12-19 실측) + `devnet_force_reinit`(cfg) — V1/V2 공존 리저브 없음(단일 프로그램) |
+| **Looputo 렌즈(키퍼 단일 키)** | ✅ | keeper **2-of-3** 쿼럼(`require_keeper_quorum` — 중복 서명 거부) + 회전 100슬롯 타임락(`KEEPER_ROTATION_DELAY_SLOTS` :133) → 단일 키 탈취로 자금 경로 불가 · 대응 런북 = `emergency_shutdown` + 회전(Looputo 「Keeper→burn address」의 등가물은 **회전으로 교체**) · 잔존 2(2키 유출 = A229 등가 · 유출 탐지 트리거 부재) 캐리 |
+| **Antarctic 렌즈(커스터디얼)** | N/A → B15 캐리 | 비커스터디얼 · keeper 로컬 키 핀 `utils.rs:673-685`/`:698-717`(12-28 LOW 캐리) |
+| **의존성 핀(양 록 파싱)** | ⚠️ 캐리 | quinn-proto 0.11.13(B83 HIGH · upstream **0.11.19**) · rustls 0.21.12+0.23.36(☐182 · upstream 0.23.49) · tokio 1.49.0(☐205) · openssl 0.10.75(☐206 LOW · upstream **0.10.83** — 드리프트 8 패치로 확대) · anchor-lang 0.31.1(A157/A158/A164/A177 잠재 · patch-unreleased **44**) · serde_json 1.0.149 **LATENT**(≥1.0.157 `cargo update -p serde_json` 지시 유지) · humantime 2.3.0 정보성 · spl-tlv-account-resolution 0.9.0/0.10.0 LATENT LOW · 창 내 RustSec 신규 **0** |
+| **대시보드** | ✅ | 캐리(외부 script src 0) — 코드 불변이므로 재실측 생략 표기 |
+
+**관측 정정(11-30 PART B 서술)**: 「`assert_invariants`(:1222)는 장부↔vault만 대조하므로 통과」→ 실측: `:1222`는 빈 행, `assert_invariants`(**:3505-3526**)는 `validate_weight_sum` · `cr_target > 0` · `max_mint/max_redeem_per_slot_ppm ≤ SCALE` · `weights[i] ≤ weight_cap`의 **파라미터 불변식**이며 vault SPL 잔액 판독 **0**. 올바른 서술 = 「A6 경로는 파라미터 불변식을 건드리지 않아 통과」. **A6 판정·좌표 불변**.
+
+**블루팀 지시(우선순위)**:
+1. **A6(CRITICAL, day 141)**: `:2395`에 `mint::authority = protocol_state` 대칭 핀 + `user_mstb_ata.mint == mstb_mint.key()` require + `ProtocolState.mstb_mint: Pubkey` 영구 필드.
+2. **A10 / HERMES-H1(HIGH)**: burn `authority`를 PDA/프로그램 서명으로 · `HermesPostedUpdate`에 `posted_price_account: Pubkey` 결속.
+3. **PT-BLACK-1220-01(MEDIUM, 미반영 day 10)**: `recover_circuit_breaker`에 복구 지연 상수(회전의 `KEEPER_ROTATION_DELAY_SLOTS`와 동일 패턴) + 주기적 재검사.
+4. **신규 권고(LOW)**: (a) ☐408 — 현행 `copy_from_slice` 3사이트(:3028·:3357·:3471)에 「오프셋 출처 = 상수/루프-인덱스」 주석 명시(리팩터링 내성) (b) ☐409 — Token-2022 도입 결정 시 잔액-델타 지급 검증·전송 훅 금지 조항을 사전에 명문화.
+5. **의존성**: `cargo update -p quinn-proto`(≥0.11.19) · `-p openssl`(≥0.10.80 — 현행 0.10.83) · `-p serde_json`(≥1.0.157).
+
+**신규 CRITICAL/HIGH 코드 발견: 0**(A6 CRITICAL day 141 캐리 · A10/HERMES-H1/B83 HIGH 캐리 · 코드 141일째 불변).
+
+**Sources**: 로컬 실측(lib.rs bytes/mtime · `unsafe|copy_from_slice|zero_copy|bytemuck|transmute|from_bytes|balance_before|snapshot|\.amount|transfer_hook|invoke` 전수 grep · `assert_invariants` :3505-3526 · `compute_rebalance_commit` :3462-3472 · `recover_circuit_breaker` :1761-1771 · keeper 32파일 `unsafe` 전수 · 양 록 `name/version` 파싱 · crates.io API[UA]) · api.fxtwitter.com(SlowMist_Team 2136490717396787384 · krumakes 2136742204295270794 · LidoFinance 2136473278491541660) · rektradar.xyz 25·26-dec 브리프 JSON · aicoin.com/en/news-flash/3263132 · pioneerweb3.com Looputo PM 인용 · `gh api`(RustSec/anchor/agave/SPL/solana-sdk) · hacked.slowmist.io · rekt.news.
